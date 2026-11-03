@@ -1,0 +1,164 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/menu.gd" id="1_menu"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo.png" id="3_logo"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/bit_animacoes.tres" id="4_animacoes"]
+[ext_resource type="Script" path="res://scripts/ui/botao_menu.gd" id="5_botao"]
+
+[sub_resource type="Gradient" id="Gradient_brilho"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.4, 0.65, 0.85)
+colors = PackedColorArray(0.97, 0.45, 0.11, 0.26, 0.97, 0.45, 0.11, 0.15, 0.97, 0.45, 0.11, 0.07, 0.97, 0.45, 0.11, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_brilho"]
+gradient = SubResource("Gradient_brilho")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[node name="Menu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Fundo" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Logo" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 98.0
+offset_top = 16.0
+offset_right = 382.0
+offset_bottom = 60.0
+mouse_filter = 2
+texture = ExtResource("3_logo")
+
+[node name="Pedestal" type="Node2D" parent="."]
+position = Vector2(70, 216)
+
+[node name="Bit" type="Node2D" parent="."]
+position = Vector2(70, 206)
+
+[node name="Brilho" type="Sprite2D" parent="Bit"]
+position = Vector2(0, -36)
+texture = SubResource("GradientTexture2D_brilho")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="Bit"]
+scale = Vector2(3, 3)
+sprite_frames = ExtResource("4_animacoes")
+animation = &"parado_frente"
+autoplay = "parado_frente"
+offset = Vector2(0, -12)
+
+[node name="Principal" type="VBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 140.0
+offset_top = 98.0
+offset_right = 340.0
+offset_bottom = 206.0
+theme_override_constants/separation = 4
+
+[node name="Jogar" type="Button" parent="Principal"]
+custom_minimum_size = Vector2(200, 20)
+layout_mode = 2
+text = "Jogar"
+script = ExtResource("5_botao")
+
+[node name="Vitrine" type="Button" parent="Principal"]
+custom_minimum_size = Vector2(200, 20)
+layout_mode = 2
+text = "Vitrine das portas"
+script = ExtResource("5_botao")
+
+[node name="Creditos" type="Button" parent="Principal"]
+custom_minimum_size = Vector2(200, 20)
+layout_mode = 2
+text = "Créditos"
+script = ExtResource("5_botao")
+
+[node name="Espaco" type="Control" parent="Principal"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Linha" type="HBoxContainer" parent="Principal"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Opcoes" type="Button" parent="Principal/Linha"]
+custom_minimum_size = Vector2(98, 20)
+layout_mode = 2
+text = "Opções..."
+script = ExtResource("5_botao")
+
+[node name="Sair" type="Button" parent="Principal/Linha"]
+custom_minimum_size = Vector2(98, 20)
+layout_mode = 2
+text = "Sair do jogo"
+script = ExtResource("5_botao")
+
+[node name="Creditos" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Voltar" type="Button" parent="Creditos"]
+custom_minimum_size = Vector2(200, 20)
+layout_mode = 0
+offset_left = 140.0
+offset_top = 206.0
+offset_right = 340.0
+offset_bottom = 226.0
+text = "Voltar"
+script = ExtResource("5_botao")
+
+[node name="Opcoes" type="VBoxContainer" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 140.0
+offset_top = 110.0
+offset_right = 340.0
+offset_bottom = 154.0
+theme_override_constants/separation = 4
+
+[node name="TelaCheia" type="Button" parent="Opcoes"]
+custom_minimum_size = Vector2(200, 20)
+layout_mode = 2
+text = "Tela cheia: Não"
+script = ExtResource("5_botao")
+
+[node name="Voltar" type="Button" parent="Opcoes"]
+custom_minimum_size = Vector2(200, 20)
+layout_mode = 2
+text = "Voltar"
+script = ExtResource("5_botao")
+
+[node name="Textos" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Clique" type="AudioStreamPlayer" parent="."]
+volume_db = -10.0

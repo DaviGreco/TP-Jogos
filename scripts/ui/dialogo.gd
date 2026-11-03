@@ -1,0 +1,119 @@
+class_name Dialogo
+extends Control
+## A caixa de fala da M.I.L.E.N.E (Módulo de Inteligência Lógica para
+## Emergências do Núcleo Eletrônico), com o retrato dela. E passa a página;
+## na última, a caixa fecha.
+
+signal terminou
+
+const RETRATO := preload("res://assets/sprites/milene.png")
+const ALTURA_LINHA := 10.0
+const CAIXA := Rect2(8, 184, 464, 84)
+## Espaço à direita do texto para a figura da página.
+const LARGURA_FIGURA := 104.0
+
+## Cada página tem um "texto" e pode ter "figura": "not" (o desenho da NOT
+## ao lado).
+var _paginas: Array[Dictionary] = []
+var _pagina := 0
+var _linhas := PackedStringArray()
+
+
+func _ready() -> void:
+	visible = false
+
+
+func mostrar(paginas: Array[Dictionary]) -> void:
+	_paginas = paginas
+	_abrir_pagina(0)
+	visible = true
+
+
+func aberto() -> bool:
+	return visible
+
+
+func _unhandled_input(evento: InputEvent) -> void:
+	if not visible or not evento.is_action_pressed("interagir"):
+		return
+	get_viewport().set_input_as_handled()
+	if _pagina + 1 < _paginas.size():
+		_abrir_pagina(_pagina + 1)
+	else:
+		visible = false
+		terminou.emit()
+
+
+func _abrir_pagina(indice: int) -> void:
+	_pagina = indice
+	var largura := CAIXA.size.x - 84.0 - (LARGURA_FIGURA if _paginas[indice].has("figura") else 0.0)
+	_linhas = _quebrar_linhas(_paginas[indice]["texto"], largura)
+	queue_redraw()
+
+
+## Quebra o texto em linhas que cabem na largura, palavra por palavra.
+func _quebrar_linhas(texto: String, largura: float) -> PackedStringArray:
+	var linhas := PackedStringArray()
+	var atual := ""
+	for palavra in texto.split(" "):
+		var tentativa := palavra if atual.is_empty() else atual + " " + palavra
+		if _largura(tentativa) > largura and not atual.is_empty():
+			linhas.append(atual)
+			atual = palavra
+		else:
+			atual = tentativa
+	linhas.append(atual)
+	return linhas
+
+
+func _draw() -> void:
+	draw_rect(CAIXA, Paleta.CORPO_PORTA)
+	draw_rect(CAIXA.grow(-0.5), Color("8f97e8"), false, 1.0)
+
+	var moldura := Rect2(CAIXA.position + Vector2(8, 8), Vector2(56, 56))
+	draw_rect(moldura, Paleta.CORPO_PORTA)
+	draw_texture(RETRATO, moldura.position + Vector2(4, 8))
+	draw_rect(moldura.grow(-0.5), Color("8f97e8"), false, 1.0)
+	_texto(Vector2(moldura.position.x, CAIXA.end.y - 6), "M.I.L.E.N.E", Color("b6baf8"))
+
+	var x := CAIXA.position.x + 76.0
+	for i in _linhas.size():
+		_texto(Vector2(x, CAIXA.position.y + 18 + i * ALTURA_LINHA), _linhas[i], Paleta.TEXTO_FORTE)
+
+	if _paginas[_pagina].get("figura", "") == "not":
+		_desenhar_figura_not(Vector2(CAIXA.end.x - LARGURA_FIGURA + 4, CAIXA.position.y + 10))
+
+	var dica := "[E] continuar" if _pagina + 1 < _paginas.size() else "[E] fechar"
+	_texto(Vector2(CAIXA.end.x - _largura(dica) - 8, CAIXA.end.y - 6), dica, Paleta.LIGADO)
+
+
+## Desenha o símbolo da NOT (entra 0, sai 1) e a tabela-verdade dela.
+func _desenhar_figura_not(origem: Vector2) -> void:
+	var linha := origem + Vector2(0, 10)
+	var cinza := Paleta.TEXTO
+	var laranja := Paleta.LIGADO
+	_texto(linha + Vector2(0, 3), "0", cinza)
+	draw_line(linha + Vector2(8, 0), linha + Vector2(24, 0), Paleta.DESLIGADO, 2.0)
+	draw_colored_polygon(PackedVector2Array([linha + Vector2(24, -9), linha + Vector2(40, 0), linha + Vector2(24, 9)]), Paleta.CORPO_PORTA_ACESA)
+	draw_polyline(PackedVector2Array([linha + Vector2(24, -9), linha + Vector2(40, 0), linha + Vector2(24, 9), linha + Vector2(24, -9)]), laranja, 2.0)
+	draw_circle(linha + Vector2(44, 0), 3.5, laranja)
+	draw_circle(linha + Vector2(44, 0), 1.5, Paleta.CORPO_PORTA)
+	draw_line(linha + Vector2(48, 0), linha + Vector2(64, 0), laranja, 2.0)
+	_texto(linha + Vector2(68, 3), "1", laranja)
+	_texto(linha + Vector2(24, 20), "NOT", laranja)
+
+	var tabela := origem + Vector2(16, 41)
+	_texto(tabela, "A", cinza)
+	_texto(tabela + Vector2(16, 0), "0", Paleta.TEXTO_FORTE)
+	_texto(tabela + Vector2(28, 0), "1", Paleta.TEXTO_FORTE)
+	_texto(tabela + Vector2(0, 10), "S", cinza)
+	_texto(tabela + Vector2(16, 10), "1", laranja)
+	_texto(tabela + Vector2(28, 10), "0", cinza)
+
+
+func _largura(texto: String) -> float:
+	return Paleta.FONTE.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE).x
+
+
+func _texto(posicao: Vector2, texto: String, cor: Color) -> void:
+	draw_string(Paleta.FONTE, posicao, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE, cor)

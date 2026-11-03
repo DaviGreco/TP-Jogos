@@ -1,0 +1,371 @@
+class_name PainelCircuito
+extends Control
+## A tela do circuito da porta de saída. À esquerda ficam as fontes, no meio
+## os encaixes e à direita a porta, que só abre com 1. Embaixo ficam as portas
+## lógicas que o BIT já aprendeu: o jogador escolhe uma e coloca num encaixe.
+##
+## Teclado: A/D escolhem, W/S trocam entre as portas e os encaixes, E coloca
+## ou tira a porta e Esc fecha. Também dá para usar o mouse.
+
+## A porta recebeu 1.
+signal resolvido
+## O jogador fechou o painel com Esc.
+signal fechado
+
+const CAIXA := Rect2(40, 20, 400, 230)
+## Onde o circuito é desenhado.
+const AREA_CIRCUITO := Rect2(56, 56, 368, 92)
+const TAMANHO_FONTE := Vector2(32, 24)
+const TAMANHO_ENCAIXE := Vector2(56, 36)
+const TAMANHO_PORTA := Vector2(26, 40)
+const TAMANHO_CARTAO := Vector2(52, 40)
+const TEMPO_RESULTADO := 1.2
+
+var _fontes: Array[bool] = []
+## Cada encaixe guarda o que entra nele e a porta colocada (-1 se vazio).
+var _encaixes: Array[Dictionary] = []
+var _saida := ""
+var _disponiveis: Array[int] = []
+## true quando a seleção está nas portas; false quando está nos encaixes.
+var _nas_portas := true
+var _porta_escolhida := 0
+var _encaixe_marcado := 0
+var _aviso := ""
+var _resolvido := false
+
+
+func _ready() -> void:
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+## Monta o circuito. "fontes" tem o valor de cada fonte. Para cada encaixe,
+## "encaixes" diz o que entra nele: "f0" é a fonte 0 e "e1" é a saída do
+## encaixe 1. "saida" é o que chega na porta.
+## Na Sala 01 (fonte 0, um encaixe, porta): configurar([false], [["f0"]], "e0")
+func configurar(fontes: Array[bool], encaixes: Array, saida: String) -> void:
+	_fontes = fontes
+	_encaixes.clear()
+	for entradas in encaixes:
+		_encaixes.append({"entradas": entradas, "tipo": -1})
+	_saida = saida
+
+
+## Abre o painel com as portas lógicas que o BIT tem.
+func abrir(disponiveis: Array) -> void:
+	_disponiveis.assign(disponiveis)
+	_nas_portas = not _disponiveis.is_empty()
+	_porta_escolhida = 0
+	_aviso = "" if _nas_portas else "Nenhuma porta lógica ainda. Procure pela sala."
+	visible = true
+	queue_redraw()
+
+
+## A porta que está no encaixe, ou -1 se ele estiver vazio.
+func porta_no_encaixe(indice: int) -> int:
+	return _encaixes[indice]["tipo"]
+
+
+## O valor que sai de "f0", "e1"...: 1, 0, ou -1 se falta porta em algum
+## encaixe do caminho.
+func valor(ref: String) -> int:
+	var indice := int(ref.substr(1))
+	if ref.begins_with("f"):
+		return int(_fontes[indice])
+	var encaixe := _encaixes[indice]
+	if encaixe["tipo"] < 0:
+		return -1
+	var entradas: Array[bool] = []
+	for entrada: String in encaixe["entradas"]:
+		var v := valor(entrada)
+		if v < 0:
+			return -1
+		entradas.append(v == 1)
+	return int(PortaLogica.avaliar(encaixe["tipo"], entradas))
+
+
+#region Interação
+
+func _unhandled_input(evento: InputEvent) -> void:
+	if not visible:
+		return
+	get_viewport().set_input_as_handled()
+	if _resolvido:
+		return
+	if evento.is_action_pressed("voltar"):
+		visible = false
+		fechado.emit()
+	elif _apertou(evento, "ui_left", "mover_esquerda"):
+		_mover(-1)
+	elif _apertou(evento, "ui_right", "mover_direita"):
+		_mover(1)
+	elif _apertou(evento, "ui_up", "mover_cima"):
+		_nas_portas = false
+	elif _apertou(evento, "ui_down", "mover_baixo"):
+		_nas_portas = not _disponiveis.is_empty()
+	elif _apertou(evento, "ui_accept", "interagir"):
+		if _nas_portas:
+			_colocar(_disponiveis[_porta_escolhida] as PortaLogica.Tipo, _encaixe_marcado)
+		else:
+			_tirar(_encaixe_marcado)
+	queue_redraw()
+
+
+func _gui_input(evento: InputEvent) -> void:
+	if _resolvido or not (evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT):
+		return
+	accept_event()
+	var ponto: Vector2 = evento.position
+	for k in _disponiveis.size():
+		if _retangulo_cartao(k).has_point(ponto):
+			_nas_portas = true
+			_porta_escolhida = k
+			_colocar(_disponiveis[k] as PortaLogica.Tipo, _encaixe_marcado)
+	var encaixes := _retangulos_encaixes()
+	for i in encaixes.size():
+		if encaixes[i].has_point(ponto):
+			if i == _encaixe_marcado and porta_no_encaixe(i) >= 0:
+				_tirar(i)
+			_encaixe_marcado = i
+			_nas_portas = false
+	queue_redraw()
+
+
+func _apertou(evento: InputEvent, acao_menu: StringName, acao_jogo: StringName) -> bool:
+	return evento.is_action_pressed(acao_menu) or evento.is_action_pressed(acao_jogo)
+
+
+func _mover(passo: int) -> void:
+	if _nas_portas and not _disponiveis.is_empty():
+		_porta_escolhida = posmod(_porta_escolhida + passo, _disponiveis.size())
+	elif not _nas_portas:
+		_encaixe_marcado = posmod(_encaixe_marcado + passo, _encaixes.size())
+
+
+func _colocar(tipo: PortaLogica.Tipo, indice: int) -> void:
+	var quantidade: int = _encaixes[indice]["entradas"].size()
+	if quantidade != PortaLogica.quantas_entradas(tipo):
+		_aviso = "A %s não cabe aqui: este encaixe tem %d entrada(s)." % [PortaLogica.nome(tipo), quantidade]
+		return
+	_encaixes[indice]["tipo"] = tipo
+	_aviso = ""
+	match valor(_saida):
+		1:
+			_resolvido = true
+			_aviso = "A porta recebeu 1!"
+			get_tree().create_timer(TEMPO_RESULTADO).timeout.connect(_terminar)
+		0:
+			_aviso = "A porta recebeu 0. Tente outra porta."
+
+
+func _tirar(indice: int) -> void:
+	_encaixes[indice]["tipo"] = -1
+	_aviso = ""
+
+
+func _terminar() -> void:
+	visible = false
+	resolvido.emit()
+
+#endregion
+
+
+#region Montagem do desenho
+
+## Em que coluna o encaixe fica: quanto mais longe das fontes, mais à direita.
+func _profundidade(indice: int) -> int:
+	var profundidade := 1
+	for entrada: String in _encaixes[indice]["entradas"]:
+		if entrada.begins_with("e"):
+			profundidade = maxi(profundidade, _profundidade(int(entrada.substr(1))) + 1)
+	return profundidade
+
+
+func _x_da_coluna(coluna: int) -> float:
+	var maior := 0
+	for i in _encaixes.size():
+		maior = maxi(maior, _profundidade(i))
+	var inicio := AREA_CIRCUITO.position.x + TAMANHO_FONTE.x / 2.0
+	var fim := AREA_CIRCUITO.end.x - TAMANHO_PORTA.x / 2.0
+	return roundf(inicio + (fim - inicio) * coluna / (maior + 1))
+
+
+func _y_na_coluna(posicao: int, quantidade: int) -> float:
+	return roundf(AREA_CIRCUITO.position.y + AREA_CIRCUITO.size.y * (posicao + 1) / (quantidade + 1))
+
+
+func _centro_fonte(indice: int) -> Vector2:
+	return Vector2(_x_da_coluna(0), _y_na_coluna(indice, _fontes.size()))
+
+
+func _centro_encaixe(indice: int) -> Vector2:
+	var coluna := _profundidade(indice)
+	var na_coluna := []
+	for i in _encaixes.size():
+		if _profundidade(i) == coluna:
+			na_coluna.append(i)
+	return Vector2(_x_da_coluna(coluna), _y_na_coluna(na_coluna.find(indice), na_coluna.size()))
+
+
+func _centro_porta() -> Vector2:
+	return Vector2(AREA_CIRCUITO.end.x - TAMANHO_PORTA.x / 2.0, _y_na_coluna(0, 1))
+
+
+func _retangulos_encaixes() -> Array[Rect2]:
+	var retangulos: Array[Rect2] = []
+	for i in _encaixes.size():
+		retangulos.append(Rect2(_centro_encaixe(i) - TAMANHO_ENCAIXE / 2.0, TAMANHO_ENCAIXE))
+	return retangulos
+
+
+func _retangulo_cartao(indice: int) -> Rect2:
+	return Rect2(CAIXA.position + Vector2(16 + indice * (TAMANHO_CARTAO.x + 8), 156), TAMANHO_CARTAO)
+
+
+## De onde sai o sinal de "f0", "e1"... na tela.
+func _pino_saida(ref: String) -> Vector2:
+	var indice := int(ref.substr(1))
+	if ref.begins_with("f"):
+		return _centro_fonte(indice) + Vector2(TAMANHO_FONTE.x / 2.0, 0)
+	return _centro_encaixe(indice) + Vector2(TAMANHO_ENCAIXE.x / 2.0, 0)
+
+#endregion
+
+
+#region Desenho
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.85))
+	draw_rect(CAIXA, Paleta.CORPO_PORTA)
+	draw_rect(CAIXA.grow(-0.5), Paleta.LIGADO, false, 1.0)
+	_texto(CAIXA.position + Vector2(16, 18), "CIRCUITO DA PORTA", Paleta.LIGADO)
+	var lembrete := "A porta só abre com 1"
+	_texto(Vector2(CAIXA.end.x - 16 - _largura(lembrete), CAIXA.position.y + 18), lembrete, Paleta.TEXTO)
+
+	_desenhar_fios()
+	for i in _fontes.size():
+		_desenhar_fonte(i)
+	for i in _encaixes.size():
+		_desenhar_encaixe(i)
+	_desenhar_porta()
+
+	if _aviso:
+		var cor := Paleta.LIGADO if _resolvido else Paleta.TEXTO_FORTE
+		_texto(Vector2(roundf(CAIXA.get_center().x - _largura(_aviso) / 2.0), CAIXA.position.y + 140), _aviso, cor)
+
+	_texto(CAIXA.position + Vector2(16, 150), "PORTAS DISPONÍVEIS", Paleta.TEXTO)
+	for k in _disponiveis.size():
+		_desenhar_cartao(k)
+	var ajuda := "A/D: escolher   W/S: trocar   E: colocar/tirar   Esc: sair"
+	_texto(Vector2(roundf(CAIXA.get_center().x - _largura(ajuda) / 2.0), CAIXA.end.y - 8), ajuda, Paleta.TEXTO)
+
+
+func _desenhar_fios() -> void:
+	for i in _encaixes.size():
+		var entradas: Array = _encaixes[i]["entradas"]
+		for j in entradas.size():
+			var chegada := _centro_encaixe(i) + Vector2(-TAMANHO_ENCAIXE.x / 2.0, SimboloPorta.pino_entrada(entradas.size(), j).y)
+			_fio(_pino_saida(entradas[j]), chegada, valor(entradas[j]))
+	var na_porta := _centro_porta() - Vector2(TAMANHO_PORTA.x / 2.0, 0)
+	_fio(_pino_saida(_saida), na_porta, valor(_saida))
+
+
+## Um fio em ângulo reto, com o valor escrito em cima (1, 0 ou "?").
+func _fio(de: Vector2, ate: Vector2, sinal: int) -> void:
+	var cor := Paleta.LIGADO if sinal == 1 else Paleta.DESLIGADO
+	var meio_x := roundf((de.x + ate.x) / 2.0)
+	var pontos := PackedVector2Array([de, Vector2(meio_x, de.y), Vector2(meio_x, ate.y), ate])
+	draw_polyline(pontos, cor, 2.0)
+	var texto := "?" if sinal < 0 else str(sinal)
+	_texto(Vector2(roundf((de.x + meio_x) / 2.0) - 2, de.y - 5), texto, Paleta.LIGADO if sinal == 1 else Paleta.TEXTO)
+
+
+func _desenhar_fonte(indice: int) -> void:
+	var caixa := Rect2(_centro_fonte(indice) - TAMANHO_FONTE / 2.0, TAMANHO_FONTE)
+	draw_rect(caixa, Paleta.SUBSOLO)
+	draw_rect(caixa.grow(-0.5), Paleta.DESLIGADO, false, 1.0)
+	var digito := "1" if _fontes[indice] else "0"
+	var largura := Paleta.FONTE_NEGRITO.get_string_size(digito, HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE * 2).x
+	draw_string(Paleta.FONTE_NEGRITO, Vector2(roundf(caixa.get_center().x - largura / 2.0), caixa.end.y - 4), digito,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE * 2, Paleta.LIGADO if _fontes[indice] else Paleta.TEXTO_FORTE)
+	_texto_centralizado(caixa.get_center().x, caixa.position.y - 4, "FONTE", Paleta.TEXTO)
+
+
+func _desenhar_encaixe(indice: int) -> void:
+	var centro := _centro_encaixe(indice)
+	var caixa := Rect2(centro - TAMANHO_ENCAIXE / 2.0, TAMANHO_ENCAIXE)
+	var tipo := porta_no_encaixe(indice)
+	var marcado := indice == _encaixe_marcado
+	draw_rect(caixa, Paleta.SUBSOLO)
+	if tipo < 0:
+		# Encaixe vazio: borda tracejada e uma interrogação.
+		var cor_borda := Paleta.LIGADO if marcado and not _nas_portas else (Paleta.TEXTO if marcado else Paleta.DESLIGADO)
+		_tracejado(caixa.grow(-0.5), cor_borda)
+		var largura := Paleta.FONTE_NEGRITO.get_string_size("?", HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE * 2).x
+		draw_string(Paleta.FONTE_NEGRITO, Vector2(roundf(centro.x - largura / 2.0), centro.y + 6), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE * 2, Paleta.TEXTO)
+		_texto_centralizado(centro.x, caixa.end.y + 10, "ENCAIXE", Paleta.TEXTO)
+		return
+
+	var entradas: Array[bool] = []
+	for entrada: String in _encaixes[indice]["entradas"]:
+		entradas.append(valor(entrada) == 1)
+	var saida := valor("e%d" % indice) == 1
+	# Fios curtos da borda da caixa até o símbolo.
+	for j in entradas.size():
+		var y := centro.y + SimboloPorta.pino_entrada(entradas.size(), j).y
+		draw_line(Vector2(caixa.position.x, y), Vector2(centro.x - SimboloPorta.PINO, y), Paleta.LIGADO if entradas[j] else Paleta.DESLIGADO, 2.0)
+	draw_line(Vector2(centro.x + SimboloPorta.PINO, centro.y), Vector2(caixa.end.x, centro.y), Paleta.LIGADO if saida else Paleta.DESLIGADO, 2.0)
+	draw_set_transform(centro)
+	SimboloPorta.desenhar(self, tipo as PortaLogica.Tipo, entradas, saida)
+	draw_set_transform(Vector2.ZERO)
+	var cor_borda := Paleta.LIGADO if marcado and not _nas_portas else Paleta.DESLIGADO
+	draw_rect(caixa.grow(-0.5), cor_borda, false, 1.0)
+	_texto_centralizado(centro.x, caixa.end.y + 10, PortaLogica.nome(tipo as PortaLogica.Tipo), Paleta.LIGADO if saida else Paleta.TEXTO)
+
+
+func _desenhar_porta() -> void:
+	var aberta := valor(_saida) == 1
+	var centro := _centro_porta()
+	var moldura := Rect2(centro - TAMANHO_PORTA / 2.0, TAMANHO_PORTA)
+	draw_rect(moldura, Paleta.LIGADO if aberta else Paleta.DESLIGADO)
+	draw_rect(moldura.grow(-3), Paleta.LUZ if aberta else Paleta.SUBSOLO)
+	_texto_centralizado(centro.x, moldura.position.y - 4, "PORTA", Paleta.TEXTO)
+	_texto_centralizado(centro.x, moldura.end.y + 10, "ABERTA" if aberta else "FECHADA", Paleta.LIGADO if aberta else Paleta.TEXTO)
+
+
+func _desenhar_cartao(indice: int) -> void:
+	var cartao := _retangulo_cartao(indice)
+	var escolhido := _nas_portas and indice == _porta_escolhida
+	draw_rect(cartao, Paleta.SUBSOLO)
+	draw_rect(cartao.grow(-0.5), Paleta.LIGADO if escolhido else Paleta.DESLIGADO, false, 1.0)
+	var tipo := _disponiveis[indice] as PortaLogica.Tipo
+	var entradas: Array[bool] = []
+	entradas.resize(PortaLogica.quantas_entradas(tipo))
+	draw_set_transform(cartao.get_center() + Vector2(0, -5), 0.0, Vector2(0.8, 0.8))
+	SimboloPorta.desenhar(self, tipo, entradas, escolhido)
+	draw_set_transform(Vector2.ZERO)
+	_texto_centralizado(cartao.get_center().x, cartao.end.y - 4, PortaLogica.nome(tipo), Paleta.LIGADO if escolhido else Paleta.TEXTO)
+
+
+func _tracejado(retangulo: Rect2, cor: Color) -> void:
+	var cantos := [retangulo.position, Vector2(retangulo.end.x, retangulo.position.y), retangulo.end, Vector2(retangulo.position.x, retangulo.end.y)]
+	for i in 4:
+		var de: Vector2 = cantos[i]
+		var ate: Vector2 = cantos[(i + 1) % 4]
+		var passos := int(de.distance_to(ate) / 4.0)
+		for k in range(0, passos, 2):
+			draw_line(de.lerp(ate, float(k) / passos), de.lerp(ate, float(k + 1) / passos), cor, 1.0)
+
+
+func _largura(texto: String) -> float:
+	return Paleta.FONTE.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE).x
+
+
+func _texto(posicao: Vector2, texto: String, cor: Color) -> void:
+	draw_string(Paleta.FONTE, posicao, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE, cor)
+
+
+func _texto_centralizado(x: float, y: float, texto: String, cor: Color) -> void:
+	_texto(Vector2(roundf(x - _largura(texto) / 2.0), y), texto, cor)
+
+#endregion
