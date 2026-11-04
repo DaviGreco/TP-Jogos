@@ -10,6 +10,8 @@ extends CharacterBody2D
 ## Força do pulo e da gravidade.
 @export var impulso_pulo := 150.0
 @export var gravidade := 600.0
+## Quanto o BIT afunda no buraco antes de voltar ao chão firme.
+@export var fundo_da_queda := 120.0
 ## Liga a luz em volta do BIT. Em salas acesas, fica desligada.
 @export var ilumina := true:
 	set(valor):
@@ -24,8 +26,9 @@ var sala: SalaIso
 ## Altura do BIT no pulo. 0 é no chão.
 var altura := 0.0
 var _subida := 0.0
-## Se o BIT cair num buraco, ele volta para cá.
-var _chao_firme := Vector2.ZERO
+## Se o BIT cair num buraco, ele volta para cá (o início da fase).
+var inicio := Vector2.ZERO
+var _caindo := false
 var _vista := "frente"
 var _interativo_proximo: Node2D
 
@@ -41,7 +44,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var direcao := Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo") if habilitado else Vector2.ZERO
+	var direcao := Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo") if habilitado and not _caindo else Vector2.ZERO
 	var alvo := Vector2.ZERO
 	if direcao != Vector2.ZERO:
 		# Deixa a velocidade igual em todas as direções da isometria.
@@ -60,7 +63,7 @@ func _draw() -> void:
 
 
 func _unhandled_input(evento: InputEvent) -> void:
-	if not habilitado:
+	if not habilitado or _caindo:
 		return
 	if evento.is_action_pressed("interagir") and _interativo_proximo:
 		get_viewport().set_input_as_handled()
@@ -81,7 +84,16 @@ func interativo_proximo() -> Node2D:
 
 ## Faz o BIT subir e descer no pulo e cair nos buracos.
 func _atualizar_pulo(delta: float) -> void:
-	if not no_chao():
+	if _caindo:
+		# Afunda no buraco e, lá embaixo, volta para o último chão firme.
+		_subida -= gravidade * delta
+		altura += _subida * delta
+		if altura < -fundo_da_queda:
+			_caindo = false
+			altura = 0.0
+			_subida = 0.0
+			global_position = inicio
+	elif not no_chao():
 		_subida -= gravidade * delta
 		altura = maxf(altura + _subida * delta, 0.0)
 		if altura == 0.0:
@@ -89,15 +101,13 @@ func _atualizar_pulo(delta: float) -> void:
 	# Só o desenho sobe; a sombra continua no chão.
 	_sprite.position.y = _sprite_y - roundf(altura)
 	_brilho.position.y = _brilho_y - roundf(altura)
-	if not no_chao() or sala == null:
+	# Some aos poucos enquanto cai.
+	modulate.a = clampf(1.0 + altura / fundo_da_queda, 0.0, 1.0)
+	if _caindo or not no_chao() or sala == null:
 		return
-	var chao := Iso.para_mundo(global_position)
-	if sala.tem_buraco(chao):
-		# Caiu: volta para o último chão firme.
-		global_position = _chao_firme
+	if sala.tem_buraco(Iso.para_mundo(global_position)):
+		_caindo = true
 		velocity = Vector2.ZERO
-	elif not sala.tem_buraco(chao, SalaIso.FOLGA_BURACO):
-		_chao_firme = global_position
 
 
 func _aplicar_iluminacao() -> void:

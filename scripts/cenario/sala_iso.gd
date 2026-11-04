@@ -10,8 +10,6 @@ const ALTURA_LUMINARIAS := 34.0
 const FUNDO_DA_PASSAGEM := 16.0
 ## Profundidade dos buracos no desenho.
 const FUNDURA_BURACO := 8.0
-## Distância mínima de um buraco para o chão contar como firme.
-const FOLGA_BURACO := 8.0
 
 ## Tamanho do chão.
 @export var tamanho := Vector2(512, 512)

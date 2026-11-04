@@ -92,6 +92,7 @@ func _ready() -> void:
 		_objetos.add_child(_peca)
 
 	_bit.position = Iso.para_tela(INICIO)
+	_bit.inicio = _bit.position
 	_bit.sala = _sala
 	var camera: Camera2D = _bit.get_node("Camera2D")
 	camera.limit_left = int(Iso.para_tela(Vector2(0, TAMANHO.y)).x - 16)
