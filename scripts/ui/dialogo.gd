@@ -12,8 +12,8 @@ const CAIXA := Rect2(8, 184, 464, 84)
 ## Espaço à direita do texto para a figura da página.
 const LARGURA_FIGURA := 104.0
 
-## Cada página tem um "texto" e pode ter "figura": "not" ou "and" (o desenho
-## da porta ao lado).
+## Cada página tem um "texto" e pode ter "figura": "not", "and" ou "or" (o
+## desenho da porta ao lado).
 var _paginas: Array[Dictionary] = []
 var _pagina := 0
 var _linhas := PackedStringArray()
@@ -85,7 +85,9 @@ func _draw() -> void:
 		"not":
 			_desenhar_figura_not(origem_figura)
 		"and":
-			_desenhar_figura_and(origem_figura)
+			_desenhar_figura_duas_entradas(origem_figura, PortaLogica.Tipo.AND, true, true)
+		"or":
+			_desenhar_figura_duas_entradas(origem_figura, PortaLogica.Tipo.OR, true, false)
 
 	var dica := "[E] continuar" if _pagina + 1 < _paginas.size() else "[E] fechar"
 	_texto(Vector2(CAIXA.end.x - _largura(dica) - 8, CAIXA.end.y - 6), dica, Paleta.LIGADO)
@@ -115,22 +117,25 @@ func _desenhar_figura_not(origem: Vector2) -> void:
 	_texto(tabela + Vector2(28, 10), "0", cinza)
 
 
-## Desenha o símbolo da AND (entram 1 e 1, sai 1) e a tabela-verdade dela.
-func _desenhar_figura_and(origem: Vector2) -> void:
+## Desenha o símbolo de uma porta de duas entradas com um exemplo (as
+## entradas A e B e a saída) e a tabela-verdade dela.
+func _desenhar_figura_duas_entradas(origem: Vector2, tipo: PortaLogica.Tipo, a: bool, b: bool) -> void:
 	var cinza := Paleta.TEXTO
 	var laranja := Paleta.LIGADO
 	var centro := origem + Vector2(40, 10)
-	var entradas: Array[bool] = [true, true]
+	var entradas: Array[bool] = [a, b]
+	var saida := PortaLogica.avaliar(tipo, entradas)
 	draw_set_transform(centro)
-	SimboloPorta.desenhar(self, PortaLogica.Tipo.AND, entradas, true)
+	SimboloPorta.desenhar(self, tipo, entradas, saida)
 	draw_set_transform(Vector2.ZERO)
-	_texto(centro + Vector2(-28, -2), "1", laranja)
-	_texto(centro + Vector2(-28, 9), "1", laranja)
-	_texto(centro + Vector2(24, 3), "1", laranja)
+	# A entrada A fica embaixo e a B em cima.
+	_texto(centro + Vector2(-28, -2), str(int(b)), laranja if b else cinza)
+	_texto(centro + Vector2(-28, 9), str(int(a)), laranja if a else cinza)
+	_texto(centro + Vector2(24, 3), str(int(saida)), laranja if saida else cinza)
 
-	# As quatro combinações: só 1 e 1 dão 1.
+	# As quatro combinações de A e B.
 	var tabela := origem + Vector2(8, 36)
-	var saidas := PortaLogica.tabela_verdade(PortaLogica.Tipo.AND)
+	var saidas := PortaLogica.tabela_verdade(tipo)
 	_texto(tabela, "A", cinza)
 	_texto(tabela + Vector2(0, 9), "B", cinza)
 	_texto(tabela + Vector2(0, 18), "S", cinza)
