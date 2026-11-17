@@ -47,7 +47,7 @@ const INICIO := Vector2(232, 328)
 const POSICAO_NIMPLY := Vector2(280, 40)
 const POSICAO_SAIDA := Vector2(72, 3)
 ## As placas: A e a trava B na frente; C, D e a trava E no meio.
-const PLACAS := [Vector2(168, 264), Vector2(72, 232), Vector2(104, 120), Vector2(296, 184), Vector2(216, 88)]
+const PLACAS := [Vector2(168, 264), Vector2(72, 232), Vector2(104, 120), Vector2(296, 152), Vector2(216, 88)]
 const NOMES_PLACAS := ["A", "B", "C", "D", "E"]
 ## As placas que a M.I.L.E.N.E acompanha para explicar a trava.
 const PLACA_A := 0
