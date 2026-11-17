@@ -54,6 +54,12 @@ func abrir_buraco(ladrilho: Vector2i) -> void:
 	queue_redraw()
 
 
+## Tapa o buraco de um ladrilho, como quando uma ponte desce sobre ele.
+func fechar_buraco(ladrilho: Vector2i) -> void:
+	_buracos.erase(ladrilho)
+	queue_redraw()
+
+
 ## Diz se há um buraco no ponto do chão. Com folga, conta também os buracos
 ## que estão perto do ponto.
 func tem_buraco(ponto: Vector2, folga := 0.0) -> bool:

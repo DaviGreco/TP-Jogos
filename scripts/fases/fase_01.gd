@@ -54,7 +54,7 @@ const JA_TEM_A_NOT := {"texto": "Mas você já aprendeu a porta NOT! Pule o foss
 const FALA_NOT: Array[Dictionary] = [
 	{"texto": "Você encontrou a porta NOT, a porta do NÃO! É a primeira das nove Portas Lógicas que o NULO arrancou do Núcleo.", "figura": "not"},
 	{"texto": "A NOT inverte o sinal: o que entra, sai ao contrário. Se entra 0, sai 1. Se entra 1, sai 0.", "figura": "not"},
-	{"texto": "Porta aprendida fica com você para sempre. Vá até a porta de saída, aperte E para abrir o painel e coloque a NOT no encaixe.", "figura": "not"},
+	{"texto": "Porta aprendida fica com você até o fim da jornada. Vá até a porta de saída, aperte E para abrir o painel e coloque a NOT no encaixe.", "figura": "not"},
 ]
 const FALA_LUZES: Array[Dictionary] = [
 	{"texto": "Isso! O 0 entrou na NOT e saiu 1. A porta recebeu 1... e as luzes voltaram!"},

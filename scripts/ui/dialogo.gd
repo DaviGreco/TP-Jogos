@@ -12,8 +12,8 @@ const CAIXA := Rect2(8, 184, 464, 84)
 ## Espaço à direita do texto para a figura da página.
 const LARGURA_FIGURA := 104.0
 
-## Cada página tem um "texto" e pode ter "figura": "not" (o desenho da NOT
-## ao lado).
+## Cada página tem um "texto" e pode ter "figura": "not" ou "and" (o desenho
+## da porta ao lado).
 var _paginas: Array[Dictionary] = []
 var _pagina := 0
 var _linhas := PackedStringArray()
@@ -80,8 +80,12 @@ func _draw() -> void:
 	for i in _linhas.size():
 		_texto(Vector2(x, CAIXA.position.y + 18 + i * ALTURA_LINHA), _linhas[i], Paleta.TEXTO_FORTE)
 
-	if _paginas[_pagina].get("figura", "") == "not":
-		_desenhar_figura_not(Vector2(CAIXA.end.x - LARGURA_FIGURA + 4, CAIXA.position.y + 10))
+	var origem_figura := Vector2(CAIXA.end.x - LARGURA_FIGURA + 4, CAIXA.position.y + 10)
+	match _paginas[_pagina].get("figura", ""):
+		"not":
+			_desenhar_figura_not(origem_figura)
+		"and":
+			_desenhar_figura_and(origem_figura)
 
 	var dica := "[E] continuar" if _pagina + 1 < _paginas.size() else "[E] fechar"
 	_texto(Vector2(CAIXA.end.x - _largura(dica) - 8, CAIXA.end.y - 6), dica, Paleta.LIGADO)
@@ -109,6 +113,32 @@ func _desenhar_figura_not(origem: Vector2) -> void:
 	_texto(tabela + Vector2(0, 10), "S", cinza)
 	_texto(tabela + Vector2(16, 10), "1", laranja)
 	_texto(tabela + Vector2(28, 10), "0", cinza)
+
+
+## Desenha o símbolo da AND (entram 1 e 1, sai 1) e a tabela-verdade dela.
+func _desenhar_figura_and(origem: Vector2) -> void:
+	var cinza := Paleta.TEXTO
+	var laranja := Paleta.LIGADO
+	var centro := origem + Vector2(40, 10)
+	var entradas: Array[bool] = [true, true]
+	draw_set_transform(centro)
+	SimboloPorta.desenhar(self, PortaLogica.Tipo.AND, entradas, true)
+	draw_set_transform(Vector2.ZERO)
+	_texto(centro + Vector2(-28, -2), "1", laranja)
+	_texto(centro + Vector2(-28, 9), "1", laranja)
+	_texto(centro + Vector2(24, 3), "1", laranja)
+
+	# As quatro combinações: só 1 e 1 dão 1.
+	var tabela := origem + Vector2(8, 36)
+	var saidas := PortaLogica.tabela_verdade(PortaLogica.Tipo.AND)
+	_texto(tabela, "A", cinza)
+	_texto(tabela + Vector2(0, 9), "B", cinza)
+	_texto(tabela + Vector2(0, 18), "S", cinza)
+	for linha in 4:
+		var x := 16 + linha * 12
+		_texto(tabela + Vector2(x, 0), str(linha >> 1), Paleta.TEXTO_FORTE)
+		_texto(tabela + Vector2(x, 9), str(linha & 1), Paleta.TEXTO_FORTE)
+		_texto(tabela + Vector2(x, 18), "1" if saidas[linha] else "0", laranja if saidas[linha] else cinza)
 
 
 func _largura(texto: String) -> float:

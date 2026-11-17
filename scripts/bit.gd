@@ -3,6 +3,9 @@ extends CharacterBody2D
 ## O BIT, o último 1 que sobrou. Anda com WASD, interage com E e pula com
 ## Espaço. No escuro, ele tem luz própria.
 
+## O BIT pisou num buraco e começou a cair.
+signal caiu
+
 @export var velocidade := 85.0
 @export var aceleracao := 900.0
 ## Até que distância o BIT alcança um objeto.
@@ -148,6 +151,7 @@ func _comecar_queda() -> void:
 	_queda.set_shader_parameter("pe", global_position)
 	_queda.set_shader_parameter("caindo", true)
 	queue_redraw()
+	caiu.emit()
 
 
 func _aplicar_iluminacao() -> void:

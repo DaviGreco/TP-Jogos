@@ -288,7 +288,9 @@ func _desenhar_fonte(indice: int) -> void:
 	var largura := Paleta.FONTE_NEGRITO.get_string_size(digito, HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE * 2).x
 	draw_string(Paleta.FONTE_NEGRITO, Vector2(roundf(caixa.get_center().x - largura / 2.0), caixa.end.y - 4), digito,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE * 2, Paleta.LIGADO if _fontes[indice] else Paleta.TEXTO_FORTE)
-	_texto_centralizado(caixa.get_center().x, caixa.position.y - 4, "FONTE", Paleta.TEXTO)
+	# Com várias fontes uma embaixo da outra, só a de cima leva o nome.
+	if indice == 0:
+		_texto_centralizado(caixa.get_center().x, caixa.position.y - 4, "FONTE" if _fontes.size() == 1 else "FONTES", Paleta.TEXTO)
 
 
 func _desenhar_encaixe(indice: int) -> void:

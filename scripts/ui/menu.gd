@@ -23,6 +23,8 @@ const CREDITOS := [
 
 
 func _ready() -> void:
+	# Voltar ao menu começa uma partida nova.
+	ProgressoPortas.reiniciar()
 	_textos.draw.connect(_desenhar_textos)
 	_pedestal.draw.connect(_desenhar_pedestal)
 	_clique.stream = _gerar_clique()
