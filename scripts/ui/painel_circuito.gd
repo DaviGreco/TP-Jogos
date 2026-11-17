@@ -42,6 +42,8 @@ var _titulo := "CIRCUITO DA PORTA"
 var _nome_saida := "PORTA"
 ## Os nomes das fontes, como as alavancas "A" e "B". Vazio mostra "FONTE".
 var _nomes_fontes: Array[String] = []
+## O que aparece em cima das fontes com nome, como "ALAVANCAS" ou "PLACAS".
+var _rotulo_fontes := "ALAVANCAS"
 
 
 func _ready() -> void:
@@ -66,12 +68,14 @@ func configurar(fontes: Array[bool], encaixes: Array, saida: String) -> void:
 
 
 ## Abre o painel só para mostrar um circuito pronto. Cada item de "encaixes"
-## tem "entradas" e "tipo"; "nomes" dá o nome de cada fonte.
-func mostrar_circuito(titulo: String, nomes: Array[String], fontes: Array[bool], encaixes: Array, saida: String, nome_saida := "GRADE") -> void:
+## tem "entradas" e "tipo"; "nomes" dá o nome de cada fonte e "rotulo_fontes",
+## o que elas são.
+func mostrar_circuito(titulo: String, nomes: Array[String], fontes: Array[bool], encaixes: Array, saida: String, nome_saida := "GRADE", rotulo_fontes := "ALAVANCAS") -> void:
 	_leitura = true
 	_titulo = titulo
 	_nome_saida = nome_saida
 	_nomes_fontes = nomes
+	_rotulo_fontes = rotulo_fontes
 	_fontes = fontes
 	_encaixes.clear()
 	for encaixe: Dictionary in encaixes:
@@ -364,10 +368,10 @@ func _desenhar_fonte(indice: int) -> void:
 	draw_string(Paleta.FONTE_NEGRITO, Vector2(roundf(caixa.get_center().x - largura / 2.0), caixa.end.y - 4), digito,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE * 2, Paleta.LIGADO if _fontes[indice] else Paleta.TEXTO_FORTE)
 	if not _nomes_fontes.is_empty():
-		# Fontes com nome (as alavancas): o nome vai à esquerda de cada uma.
+		# Fontes com nome (alavancas ou placas): o nome vai à esquerda de cada uma.
 		_texto(Vector2(caixa.position.x - 10, caixa.get_center().y + 3), _nomes_fontes[indice], Paleta.LIGADO if _fontes[indice] else Paleta.TEXTO)
 		if indice == 0:
-			_texto_centralizado(caixa.get_center().x, caixa.position.y - 4, "ALAVANCAS", Paleta.TEXTO)
+			_texto_centralizado(caixa.get_center().x, caixa.position.y - 4, _rotulo_fontes, Paleta.TEXTO)
 	# Com várias fontes uma embaixo da outra, só a de cima leva o nome.
 	elif indice == 0:
 		_texto_centralizado(caixa.get_center().x, caixa.position.y - 4, "FONTE" if _fontes.size() == 1 else "FONTES", Paleta.TEXTO)

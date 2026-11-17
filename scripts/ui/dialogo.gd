@@ -12,8 +12,8 @@ const CAIXA := Rect2(8, 184, 464, 84)
 ## Espaço à direita do texto para a figura da página.
 const LARGURA_FIGURA := 104.0
 
-## Cada página tem um "texto" e pode ter "figura": "not", "and" ou "or" (o
-## desenho da porta ao lado).
+## Cada página tem um "texto" e pode ter "figura": "not", "and", "or" ou
+## "nimply" (o desenho da porta ao lado).
 var _paginas: Array[Dictionary] = []
 var _pagina := 0
 var _linhas := PackedStringArray()
@@ -88,6 +88,8 @@ func _draw() -> void:
 			_desenhar_figura_duas_entradas(origem_figura, PortaLogica.Tipo.AND, true, true)
 		"or":
 			_desenhar_figura_duas_entradas(origem_figura, PortaLogica.Tipo.OR, true, false)
+		"nimply":
+			_desenhar_figura_duas_entradas(origem_figura, PortaLogica.Tipo.NIMPLY, true, false)
 
 	var dica := "[E] continuar" if _pagina + 1 < _paginas.size() else "[E] fechar"
 	_texto(Vector2(CAIXA.end.x - _largura(dica) - 8, CAIXA.end.y - 6), dica, Paleta.LIGADO)
