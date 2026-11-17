@@ -1,7 +1,6 @@
 extends Control
 ## Menu inicial no estilo do Minecraft, em preto e laranja, com o BIT ao lado.
 
-const CENA_FASE := "res://cenas/fase_01.tscn"
 const CENA_VITRINE := "res://cenas/vitrine.tscn"
 const CREDITOS := [
 	"André Chagas Lima",
@@ -18,13 +17,14 @@ const CREDITOS := [
 @onready var _principal: Control = $Principal
 @onready var _creditos: Control = $Creditos
 @onready var _opcoes: Control = $Opcoes
+@onready var _fases: Control = $Fases
 @onready var _tela_cheia: BotaoMenu = $Opcoes/TelaCheia
 @onready var _clique: AudioStreamPlayer = $Clique
 
 
 func _ready() -> void:
-	# Voltar ao menu começa uma partida nova.
 	ProgressoPortas.reiniciar()
+	_montar_lista_fases()
 	_textos.draw.connect(_desenhar_textos)
 	_pedestal.draw.connect(_desenhar_pedestal)
 	_clique.stream = _gerar_clique()
@@ -32,7 +32,10 @@ func _ready() -> void:
 	for botao in _botoes(self):
 		botao.pressed.connect(_clique.play)
 
-	$Principal/Jogar.pressed.connect(get_tree().change_scene_to_file.bind(CENA_FASE))
+	$Principal/Jogar.pressed.connect(_mostrar.bind(_fases))
+	$Fases/Acoes/Continuar.pressed.connect(_jogar_fase.bind(ProgressoPortas.fase_para_jogar()))
+	$Fases/Acoes/Reiniciar.pressed.connect(_jogar_fase.bind(1))
+	$Fases/Voltar.pressed.connect(_mostrar.bind(_principal))
 	$Principal/Vitrine.pressed.connect(get_tree().change_scene_to_file.bind(CENA_VITRINE))
 	$Principal/Creditos.pressed.connect(_mostrar.bind(_creditos))
 	$Principal/Linha/Opcoes.pressed.connect(_mostrar.bind(_opcoes))
@@ -53,7 +56,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 
 
 func _mostrar(tela: Control) -> void:
-	for cada in [_principal, _creditos, _opcoes]:
+	for cada in [_principal, _creditos, _opcoes, _fases]:
 		cada.visible = cada == tela
 	_textos.queue_redraw()
 	var botoes := _botoes(tela)
@@ -63,10 +66,36 @@ func _mostrar(tela: Control) -> void:
 
 func _botoes(dentro_de: Node) -> Array[BotaoMenu]:
 	var botoes: Array[BotaoMenu] = []
-	for no in dentro_de.find_children("*", "Button"):
+	for no in dentro_de.find_children("*", "Button", true, false):
 		if no is BotaoMenu:
 			botoes.append(no)
 	return botoes
+
+
+func _jogar_fase(numero: int) -> void:
+	get_tree().change_scene_to_file(ProgressoPortas.caminho_fase(numero))
+
+
+func _montar_lista_fases() -> void:
+	for tipo in PortaLogica.Tipo.values():
+		var ficha := PortaLogica.ficha(tipo)
+		var numero: int = ficha["sala"]
+		if not ResourceLoader.exists(ProgressoPortas.caminho_fase(numero)):
+			continue
+		var botao := BotaoMenu.new()
+		var estado := "Disponível"
+		if numero <= ProgressoPortas.ultima_concluida:
+			estado = "Concluída"
+		elif numero > ProgressoPortas.ultima_concluida + 1:
+			estado = "Bloqueada"
+			botao.disabled = true
+			botao.focus_mode = Control.FOCUS_NONE
+		botao.text = "%02d · %s · %s · %s" % [numero, ficha["nome_sala"], ficha["nome"], estado]
+		botao.custom_minimum_size.y = 20
+		botao.add_theme_font_override("font", Paleta.FONTE)
+		botao.add_theme_font_size_override("font_size", Paleta.TAMANHO_FONTE)
+		$Fases/Lista.add_child(botao)
+		botao.pressed.connect(_jogar_fase.bind(numero), CONNECT_DEFERRED)
 
 
 func _alternar_tela_cheia() -> void:
@@ -86,7 +115,9 @@ func _desenhar_textos() -> void:
 	var tamanho := Paleta.TAMANHO_FONTE
 	var tela := _textos.size
 
-	if _creditos.visible:
+	if _fases.visible:
+		_texto_centralizado("FASES", 80, Paleta.LIGADO)
+	elif _creditos.visible:
 		var y := 104.0
 		_texto_centralizado("CRÉDITOS", y, Paleta.LIGADO)
 		for linha in CREDITOS:

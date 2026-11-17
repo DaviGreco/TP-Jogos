@@ -15,7 +15,7 @@ func _init() -> void:
 	focus_mode = Control.FOCUS_ALL
 	add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	# Esconde o texto padrão do Godot.
-	for estado in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+	for estado in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_disabled_color"]:
 		add_theme_color_override(estado, Color.TRANSPARENT)
 	# Passar o mouse por cima seleciona o botão.
 	mouse_entered.connect(grab_focus)
@@ -58,6 +58,8 @@ func _draw() -> void:
 	if apertado:
 		posicao += Vector2(0, 1)
 	var cor := COR_TEXTO_ATIVO if ativo else COR_TEXTO
+	if disabled:
+		cor = Paleta.TEXTO
 	draw_string(fonte, posicao + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE, Color.BLACK)
 	draw_string(fonte, posicao, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Paleta.TAMANHO_FONTE, cor)
 

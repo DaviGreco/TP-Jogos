@@ -356,6 +356,7 @@ func _abrir_saida() -> void:
 ## Vai para a próxima sala. Enquanto ela não existe, mostra que a sala foi
 ## concluída.
 func _atravessar_porta() -> void:
+	ProgressoPortas.concluir_fase(3)
 	if ResourceLoader.exists(PROXIMA_FASE):
 		get_tree().change_scene_to_file(PROXIMA_FASE)
 	else:

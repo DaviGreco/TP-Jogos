@@ -151,6 +151,42 @@ layout_mode = 2
 text = "Voltar"
 script = ExtResource("5_botao")
 
+[node name="Fases" type="VBoxContainer" parent="."]
+visible = false
+offset_left = 108.0
+offset_top = 90.0
+offset_right = 372.0
+offset_bottom = 218.0
+theme_override_constants/separation = 4
+
+[node name="Acoes" type="HBoxContainer" parent="Fases"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Continuar" type="Button" parent="Fases/Acoes"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 20)
+text = "Continuar"
+script = ExtResource("5_botao")
+
+[node name="Reiniciar" type="Button" parent="Fases/Acoes"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 20)
+text = "Reiniciar"
+script = ExtResource("5_botao")
+
+[node name="Lista" type="VBoxContainer" parent="Fases"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Voltar" type="Button" parent="Fases"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+text = "Voltar"
+script = ExtResource("5_botao")
+
 [node name="Textos" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15

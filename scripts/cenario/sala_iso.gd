@@ -5,6 +5,7 @@ extends Node2D
 
 ## Distância entre as faixas de luz das paredes e a altura delas.
 const ESPACO_LUMINARIAS := 64.0
+const LARGURA_LUMINARIA := 28.0
 const ALTURA_LUMINARIAS := 34.0
 ## Quanto o BIT consegue entrar no vão da porta.
 const FUNDO_DA_PASSAGEM := 16.0
@@ -134,15 +135,11 @@ func _desenhar_paredes() -> void:
 	draw_colored_polygon(PackedVector2Array([canto, fim_direita, fim_direita + subir, canto + subir]), Paleta.PAREDE_DIREITA)
 	draw_colored_polygon(PackedVector2Array([canto, fim_esquerda, fim_esquerda + subir, canto + subir]), Paleta.PAREDE_ESQUERDA)
 
-	# Faixas de luz, rodapé e o topo das paredes.
+	# Faixas de luz e topo das paredes.
 	var luz_direita := Color(Paleta.LIGADO, 0.55) if iluminada else Paleta.DESLIGADO_ESCURO
 	var luz_esquerda := Color(Paleta.LIGADO, 0.4) if iluminada else Paleta.DESLIGADO_ESCURO
-	for x in range(24, int(tamanho.x), int(ESPACO_LUMINARIAS)):
-		_faixa_na_parede(Vector2(x, 0), Vector2(x + 28, 0), ALTURA_LUMINARIAS, 3.0, luz_direita)
-	for y in range(24, int(tamanho.y), int(ESPACO_LUMINARIAS)):
-		_faixa_na_parede(Vector2(0, y), Vector2(0, y + 28), ALTURA_LUMINARIAS, 3.0, luz_esquerda)
-	_faixa_na_parede(Vector2.ZERO, Vector2(tamanho.x, 0), 0.0, 4.0, Paleta.BORDA_CHAO)
-	_faixa_na_parede(Vector2.ZERO, Vector2(0, tamanho.y), 0.0, 4.0, Paleta.BORDA_CHAO)
+	_desenhar_luminarias(Vector2.RIGHT, tamanho.x, luz_direita)
+	_desenhar_luminarias(Vector2.DOWN, tamanho.y, luz_esquerda)
 	var topo_direita := Iso.losango(Rect2(-6, -6, tamanho.x + 6, 6))
 	var topo_esquerda := Iso.losango(Rect2(-6, 0, 6, tamanho.y))
 	for i in 4:
@@ -168,9 +165,14 @@ func _desenhar_porta_na_parede(x: float, rotulo: String) -> void:
 	draw_string(Paleta.FONTE, meio + Vector2(-30, -6), rotulo, HORIZONTAL_ALIGNMENT_CENTER, 60, Paleta.TAMANHO_FONTE, Paleta.TEXTO)
 
 
-## Pinta uma faixa na parede, de "de" até "ate", começando na altura "base".
-func _faixa_na_parede(de: Vector2, ate: Vector2, base: float, espessura: float, cor: Color) -> void:
-	var a := Iso.para_tela(de) - Vector2(0, base)
-	var b := Iso.para_tela(ate) - Vector2(0, base)
-	var grossura := Vector2(0, -espessura)
-	draw_colored_polygon(PackedVector2Array([a, b, b + grossura, a + grossura]), cor)
+## Centraliza as barras inteiras, com a mesma margem nas duas pontas da parede.
+func _desenhar_luminarias(eixo: Vector2, comprimento: float, cor: Color) -> void:
+	var quantidade := floori(comprimento / ESPACO_LUMINARIAS)
+	var largura_total := (quantidade - 1) * ESPACO_LUMINARIAS + LARGURA_LUMINARIA
+	var margem := (comprimento - largura_total) * 0.5
+	for i in quantidade:
+		var inicio := margem + i * ESPACO_LUMINARIAS
+		var a := Iso.para_tela(eixo * inicio) - Vector2(0, ALTURA_LUMINARIAS)
+		var b := Iso.para_tela(eixo * (inicio + LARGURA_LUMINARIA)) - Vector2(0, ALTURA_LUMINARIAS)
+		var topo := Vector2(0, -3)
+		draw_colored_polygon(PackedVector2Array([a, b, b + topo, a + topo]), cor)
