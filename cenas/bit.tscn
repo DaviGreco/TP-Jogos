@@ -1,7 +1,11 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/bit.gd" id="1_bit"]
 [ext_resource type="SpriteFrames" path="res://assets/sprites/bit_animacoes.tres" id="2_animacoes"]
+[ext_resource type="Shader" path="res://scripts/visual/queda_no_buraco.gdshader" id="3_queda"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_queda"]
+shader = ExtResource("3_queda")
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_sem_sombra"]
 light_mode = 1
@@ -33,7 +37,7 @@ fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(1, 0.5)
 
 [node name="Bit" type="CharacterBody2D"]
-material = SubResource("CanvasItemMaterial_sem_sombra")
+material = SubResource("ShaderMaterial_queda")
 motion_mode = 1
 script = ExtResource("1_bit")
 
@@ -43,7 +47,7 @@ energy = 1.15
 texture = SubResource("GradientTexture2D_luz")
 
 [node name="Brilho" type="Sprite2D" parent="."]
-use_parent_material = true
+material = SubResource("CanvasItemMaterial_sem_sombra")
 position = Vector2(0, -12)
 texture = SubResource("GradientTexture2D_brilho")
 

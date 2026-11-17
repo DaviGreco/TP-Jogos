@@ -10,8 +10,12 @@ extends CharacterBody2D
 ## Força do pulo e da gravidade.
 @export var impulso_pulo := 150.0
 @export var gravidade := 600.0
-## Quanto o BIT afunda no buraco antes de voltar ao chão firme.
+## Quanto o BIT afunda no buraco antes de voltar ao início da fase.
 @export var fundo_da_queda := 120.0
+## Quantos segundos o BIT fica sumido no fundo do buraco antes de voltar.
+@export var espera_no_fundo := 0.5
+## Velocidade com que o BIT escorrega para o meio do buraco ao cair.
+@export var escorregar_no_buraco := 120.0
 ## Liga a luz em volta do BIT. Em salas acesas, fica desligada.
 @export var ilumina := true:
 	set(valor):
@@ -29,6 +33,10 @@ var _subida := 0.0
 ## Se o BIT cair num buraco, ele volta para cá (o início da fase).
 var inicio := Vector2.ZERO
 var _caindo := false
+## Há quanto tempo o BIT está no fundo do buraco.
+var _tempo_no_fundo := 0.0
+## O meio do buraco em que o BIT está caindo, na tela.
+var _meio_do_buraco := Vector2.ZERO
 var _vista := "frente"
 var _interativo_proximo: Node2D
 
@@ -37,6 +45,9 @@ var _interativo_proximo: Node2D
 @onready var _luz: PointLight2D = $Luz
 @onready var _sprite_y := _sprite.position.y
 @onready var _brilho_y := _brilho.position.y
+@onready var _energia_luz := _luz.energy
+## Esconde o que afundou abaixo do chão.
+@onready var _queda: ShaderMaterial = material
 
 
 func _ready() -> void:
@@ -58,8 +69,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# A sombra no chão.
-	Iso.desenhar_mancha(self, Vector2.ZERO, 9.0, Paleta.SOMBRA)
+	# A sombra no chão. No buraco não há chão para ela.
+	if not _caindo:
+		Iso.desenhar_mancha(self, Vector2.ZERO, 9.0, Paleta.SOMBRA)
 
 
 func _unhandled_input(evento: InputEvent) -> void:
@@ -85,11 +97,19 @@ func interativo_proximo() -> Node2D:
 ## Faz o BIT subir e descer no pulo e cair nos buracos.
 func _atualizar_pulo(delta: float) -> void:
 	if _caindo:
-		# Afunda no buraco e, lá embaixo, volta para o último chão firme.
+		# Escorrega para o meio do buraco, afunda e, lá embaixo, volta para o
+		# início da fase.
+		global_position = global_position.move_toward(_meio_do_buraco, escorregar_no_buraco * delta)
+		_queda.set_shader_parameter("pe", global_position)
 		_subida -= gravidade * delta
 		altura += _subida * delta
 		if altura < -fundo_da_queda:
+			_tempo_no_fundo += delta
+		if _tempo_no_fundo >= espera_no_fundo:
+			_tempo_no_fundo = 0.0
 			_caindo = false
+			_queda.set_shader_parameter("caindo", false)
+			queue_redraw()
 			altura = 0.0
 			_subida = 0.0
 			global_position = inicio
@@ -100,14 +120,34 @@ func _atualizar_pulo(delta: float) -> void:
 			_subida = 0.0
 	# Só o desenho sobe; a sombra continua no chão.
 	_sprite.position.y = _sprite_y - roundf(altura)
-	_brilho.position.y = _brilho_y - roundf(altura)
-	# Some aos poucos enquanto cai.
+	# No buraco, o brilho fica na boca e só vai se apagando.
+	_brilho.position.y = _brilho_y - roundf(maxf(altura, 0.0))
+	# Escurece aos poucos enquanto cai, e a luz dele junto.
 	modulate.a = clampf(1.0 + altura / fundo_da_queda, 0.0, 1.0)
+	_luz.energy = _energia_luz * modulate.a
 	if _caindo or not no_chao() or sala == null:
 		return
 	if sala.tem_buraco(Iso.para_mundo(global_position)):
-		_caindo = true
-		velocity = Vector2.ZERO
+		_comecar_queda()
+
+
+func _comecar_queda() -> void:
+	_caindo = true
+	velocity = Vector2.ZERO
+	var ladrilho := Vector2i((Iso.para_mundo(global_position) / Iso.LADRILHO).floor())
+	_meio_do_buraco = Iso.para_tela((Vector2(ladrilho) + Vector2(0.5, 0.5)) * Iso.LADRILHO)
+	# Conta ao shader quais ladrilhos em volta também são buraco.
+	var buracos := 0
+	for linha in 3:
+		for coluna in 3:
+			var vizinho := Vector2(ladrilho + Vector2i(coluna - 1, linha - 1)) + Vector2(0.5, 0.5)
+			if sala.tem_buraco(vizinho * Iso.LADRILHO):
+				buracos |= 1 << (linha * 3 + coluna)
+	_queda.set_shader_parameter("ladrilho", Vector2(ladrilho))
+	_queda.set_shader_parameter("buracos", buracos)
+	_queda.set_shader_parameter("pe", global_position)
+	_queda.set_shader_parameter("caindo", true)
+	queue_redraw()
 
 
 func _aplicar_iluminacao() -> void:
