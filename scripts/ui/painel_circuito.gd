@@ -9,6 +9,10 @@ extends Control
 ##
 ## No modo leitura (mostrar_circuito), o painel só mostra um circuito pronto,
 ## como o de uma grade, com os valores atuais; E ou Esc fecha.
+##
+## No modo tabela (configurar_tabela), as entradas passam por todas as
+## combinações, uma linha por vez, e a porta só abre se o circuito acertar a
+## saída certa de todas as linhas da tabela-verdade.
 
 ## A porta recebeu 1.
 signal resolvido
@@ -23,6 +27,11 @@ const TAMANHO_ENCAIXE := Vector2(56, 36)
 const TAMANHO_PORTA := Vector2(26, 40)
 const TAMANHO_CARTAO := Vector2(52, 40)
 const TEMPO_RESULTADO := 1.2
+## Quanto tempo cada linha da tabela fica nas entradas.
+const TEMPO_LINHA := 0.9
+## Largura da tabela-verdade, à direita do circuito.
+const LARGURA_TABELA := 80.0
+const COR_ERRO := Color("e0484a")
 
 var _fontes: Array[bool] = []
 ## Cada encaixe guarda o que entra nele e a porta colocada (-1 se vazio).
@@ -44,6 +53,16 @@ var _nome_saida := "PORTA"
 var _nomes_fontes: Array[String] = []
 ## O que aparece em cima das fontes com nome, como "ALAVANCAS" ou "PLACAS".
 var _rotulo_fontes := "ALAVANCAS"
+## Onde o circuito é desenhado agora. No modo tabela, sobra espaço para ela.
+var _area := AREA_CIRCUITO
+## Modo tabela: as entradas de cada linha, a saída certa de cada uma e a linha
+## que está nas fontes agora.
+var _casos: Array = []
+var _esperado: Array[bool] = []
+var _caso := 0
+var _tempo_caso := 0.0
+## Nomes trocados que a M.I.L.E.N.E pôs nas portas: tipo -> nome falso.
+var _nomes_falsos: Dictionary = {}
 
 
 func _ready() -> void:
@@ -57,9 +76,16 @@ func _ready() -> void:
 ## Na Sala 01 (fonte 0, um encaixe, porta): configurar([false], [["f0"]], "e0")
 func configurar(fontes: Array[bool], encaixes: Array, saida: String) -> void:
 	_leitura = false
+	_resolvido = false
+	_aviso = ""
+	_encaixe_marcado = 0
 	_titulo = "CIRCUITO DA PORTA"
 	_nome_saida = "PORTA"
-	_nomes_fontes.clear()
+	_nomes_fontes = []
+	_area = AREA_CIRCUITO
+	_casos.clear()
+	_esperado = []
+	_nomes_falsos = {}
 	_fontes = fontes
 	_encaixes.clear()
 	for entradas in encaixes:
@@ -76,6 +102,9 @@ func mostrar_circuito(titulo: String, nomes: Array[String], fontes: Array[bool],
 	_nome_saida = nome_saida
 	_nomes_fontes = nomes
 	_rotulo_fontes = rotulo_fontes
+	_area = AREA_CIRCUITO
+	_casos.clear()
+	_esperado = []
 	_fontes = fontes
 	_encaixes.clear()
 	for encaixe: Dictionary in encaixes:
@@ -98,6 +127,54 @@ func abrir(disponiveis: Array) -> void:
 	_aviso = "" if _nas_portas else "Nenhuma porta lógica ainda. Procure pela sala."
 	visible = true
 	queue_redraw()
+
+
+## Monta um circuito que precisa acertar uma tabela-verdade. "nomes" dá o nome
+## de cada entrada. As entradas passam por todas as combinações, com a primeira
+## como o bit mais alto, e "esperado" diz a saída certa de cada linha.
+func configurar_tabela(nomes: Array[String], esperado: Array[bool], encaixes: Array, saida: String) -> void:
+	var fontes: Array[bool] = []
+	fontes.resize(nomes.size())
+	configurar(fontes, encaixes, saida)
+	_nomes_fontes = nomes.duplicate()
+	_rotulo_fontes = "ENTRADAS"
+	_esperado = esperado.duplicate()
+	var n := nomes.size()
+	for linha in range(1 << n):
+		var caso: Array[bool] = []
+		for bit in range(n - 1, -1, -1):
+			caso.append(((linha >> bit) & 1) == 1)
+		_casos.append(caso)
+	_area = Rect2(AREA_CIRCUITO.position, AREA_CIRCUITO.size - Vector2(LARGURA_TABELA, 0))
+	_mostrar_caso(0)
+
+
+## Troca os nomes das portas no painel (tipo -> nome falso). Os símbolos
+## continuam mostrando a porta de verdade.
+func disfarcar(nomes: Dictionary) -> void:
+	_nomes_falsos = nomes
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if not visible or _casos.is_empty():
+		return
+	_tempo_caso += delta
+	if _tempo_caso >= TEMPO_LINHA:
+		_tempo_caso = 0.0
+		_mostrar_caso((_caso + 1) % _casos.size())
+
+
+## Põe nas fontes as entradas de uma linha da tabela.
+func _mostrar_caso(indice: int) -> void:
+	_caso = indice
+	_fontes = _casos[indice]
+	queue_redraw()
+
+
+## O nome que aparece para a porta: o falso, se a M.I.L.E.N.E trocou.
+func _nome(tipo: int) -> String:
+	return _nomes_falsos.get(tipo, PortaLogica.nome(tipo as PortaLogica.Tipo))
 
 
 ## A porta que está no encaixe, ou -1 se ele estiver vazio.
@@ -196,10 +273,13 @@ func _mover(passo: int) -> void:
 func _colocar(tipo: PortaLogica.Tipo, indice: int) -> void:
 	var quantidade: int = _encaixes[indice]["entradas"].size()
 	if quantidade != PortaLogica.quantas_entradas(tipo):
-		_aviso = "A %s não cabe aqui: este encaixe tem %d entrada(s)." % [PortaLogica.nome(tipo), quantidade]
+		_aviso = "A %s não cabe aqui: este encaixe tem %d entrada(s)." % [_nome(tipo), quantidade]
 		return
 	_encaixes[indice]["tipo"] = tipo
 	_aviso = ""
+	if not _casos.is_empty():
+		_conferir_tabela()
+		return
 	match valor(_saida):
 		1:
 			_resolvido = true
@@ -207,6 +287,23 @@ func _colocar(tipo: PortaLogica.Tipo, indice: int) -> void:
 			get_tree().create_timer(TEMPO_RESULTADO).timeout.connect(_terminar)
 		0:
 			_aviso = "A porta recebeu 0. Tente outra porta."
+
+
+## No modo tabela, confere todas as linhas: a porta só abre se nenhuma errar.
+func _conferir_tabela() -> void:
+	var erradas := 0
+	for i in _casos.size():
+		var v := calcular(_casos[i], _encaixes, _saida)
+		if v < 0:
+			return  # ainda falta porta em algum encaixe
+		if (v == 1) != _esperado[i]:
+			erradas += 1
+	if erradas == 0:
+		_resolvido = true
+		_aviso = "A tabela inteira bateu: a porta recebeu 1!"
+		get_tree().create_timer(TEMPO_RESULTADO).timeout.connect(_terminar)
+	else:
+		_aviso = "%d de %d linhas da tabela não bateram." % [erradas, _casos.size()]
 
 
 func _tirar(indice: int) -> void:
@@ -236,13 +333,15 @@ func _x_da_coluna(coluna: int) -> float:
 	var maior := 0
 	for i in _encaixes.size():
 		maior = maxi(maior, _profundidade(i))
-	var inicio := AREA_CIRCUITO.position.x + TAMANHO_FONTE.x / 2.0
-	var fim := AREA_CIRCUITO.end.x - TAMANHO_PORTA.x / 2.0
+	var inicio := _area.position.x + TAMANHO_FONTE.x / 2.0
+	var fim := _area.end.x - TAMANHO_PORTA.x / 2.0
 	return roundf(inicio + (fim - inicio) * coluna / (maior + 1))
 
 
+## Cada item da coluna fica no meio de uma faixa igual da área, para dois
+## encaixes na mesma coluna não se encostarem.
 func _y_na_coluna(posicao: int, quantidade: int) -> float:
-	return roundf(AREA_CIRCUITO.position.y + AREA_CIRCUITO.size.y * (posicao + 1) / (quantidade + 1))
+	return roundf(_area.position.y + _area.size.y * (posicao + 0.5) / quantidade)
 
 
 func _centro_fonte(indice: int) -> Vector2:
@@ -259,7 +358,7 @@ func _centro_encaixe(indice: int) -> Vector2:
 
 
 func _centro_porta() -> Vector2:
-	return Vector2(AREA_CIRCUITO.end.x - TAMANHO_PORTA.x / 2.0, _y_na_coluna(0, 1))
+	return Vector2(_area.end.x - TAMANHO_PORTA.x / 2.0, _y_na_coluna(0, 1))
 
 
 func _retangulos_encaixes() -> Array[Rect2]:
@@ -269,8 +368,12 @@ func _retangulos_encaixes() -> Array[Rect2]:
 	return retangulos
 
 
+## Com muitas portas, os cartões ficam mais estreitos para caber na linha.
 func _retangulo_cartao(indice: int) -> Rect2:
-	return Rect2(CAIXA.position + Vector2(16 + indice * (TAMANHO_CARTAO.x + 8), 156), TAMANHO_CARTAO)
+	var quantidade := maxi(_disponiveis.size(), 1)
+	var largura := minf(TAMANHO_CARTAO.x, floorf((CAIXA.size.x - 32.0 - 4.0 * (quantidade - 1)) / quantidade))
+	var passo := largura + (8.0 if largura >= TAMANHO_CARTAO.x else 4.0)
+	return Rect2(CAIXA.position + Vector2(16 + indice * passo, 156), Vector2(largura, TAMANHO_CARTAO.y))
 
 
 ## De onde sai o sinal de "f0", "e1"... na tela.
@@ -290,7 +393,7 @@ func _draw() -> void:
 	draw_rect(CAIXA, Paleta.CORPO_PORTA)
 	draw_rect(CAIXA.grow(-0.5), Paleta.LIGADO, false, 1.0)
 	_texto(CAIXA.position + Vector2(16, 18), _titulo, Paleta.LIGADO)
-	var lembrete := "A %s só abre com 1" % _nome_saida.to_lower()
+	var lembrete := ("A %s só abre com 1" if _casos.is_empty() else "A %s abre com a tabela certa") % _nome_saida.to_lower()
 	_texto(Vector2(CAIXA.end.x - 16 - _largura(lembrete), CAIXA.position.y + 18), lembrete, Paleta.TEXTO)
 
 	_desenhar_fios()
@@ -299,6 +402,8 @@ func _draw() -> void:
 	for i in _encaixes.size():
 		_desenhar_encaixe(i)
 	_desenhar_porta()
+	if not _casos.is_empty():
+		_desenhar_tabela()
 
 	if _aviso:
 		var cor := Paleta.LIGADO if _resolvido else Paleta.TEXTO_FORTE
@@ -344,7 +449,7 @@ func _fio(de: Vector2, ate: Vector2, sinal: int, faixa := -1) -> void:
 	var pontos: PackedVector2Array
 	var rotulo: Vector2
 	if faixa >= 0:
-		var y := AREA_CIRCUITO.end.y - 12.0 + 6.0 * faixa
+		var y := _area.end.y - 12.0 + 6.0 * faixa
 		var descida := de.x + 6.0 + 4.0 * faixa
 		pontos = PackedVector2Array([de, Vector2(descida, de.y), Vector2(descida, y), Vector2(ate.x - 8, y), Vector2(ate.x - 8, ate.y), ate])
 		rotulo = Vector2(ate.x - 18, y - 2)
@@ -359,7 +464,7 @@ func _fio(de: Vector2, ate: Vector2, sinal: int, faixa := -1) -> void:
 
 func _desenhar_fonte(indice: int) -> void:
 	# Com três fontes ou mais, as caixas ficam mais baixas para caber.
-	var tamanho := Vector2(TAMANHO_FONTE.x, minf(TAMANHO_FONTE.y, roundf(AREA_CIRCUITO.size.y / (_fontes.size() + 1)) - 4.0))
+	var tamanho := Vector2(TAMANHO_FONTE.x, minf(TAMANHO_FONTE.y, roundf(_area.size.y / (_fontes.size() + 1)) - 4.0))
 	var caixa := Rect2(_centro_fonte(indice) - tamanho / 2.0, tamanho)
 	draw_rect(caixa, Paleta.SUBSOLO)
 	draw_rect(caixa.grow(-0.5), Paleta.DESLIGADO, false, 1.0)
@@ -406,11 +511,12 @@ func _desenhar_encaixe(indice: int) -> void:
 	draw_set_transform(Vector2.ZERO)
 	var cor_borda := Paleta.LIGADO if marcado and not _nas_portas else Paleta.DESLIGADO
 	draw_rect(caixa.grow(-0.5), cor_borda, false, 1.0)
-	_texto_centralizado(centro.x, caixa.end.y + 10, PortaLogica.nome(tipo as PortaLogica.Tipo), Paleta.LIGADO if saida else Paleta.TEXTO)
+	_texto_centralizado(centro.x, caixa.end.y + 10, _nome(tipo), Paleta.LIGADO if saida else Paleta.TEXTO)
 
 
 func _desenhar_porta() -> void:
-	var aberta := valor(_saida) == 1
+	# No modo tabela, a porta só abre quando a tabela inteira bate.
+	var aberta := _resolvido if not _casos.is_empty() else valor(_saida) == 1
 	var centro := _centro_porta()
 	var moldura := Rect2(centro - TAMANHO_PORTA / 2.0, TAMANHO_PORTA)
 	draw_rect(moldura, Paleta.LIGADO if aberta else Paleta.DESLIGADO)
@@ -430,7 +536,39 @@ func _desenhar_cartao(indice: int) -> void:
 	draw_set_transform(cartao.get_center() + Vector2(0, -5), 0.0, Vector2(0.8, 0.8))
 	SimboloPorta.desenhar(self, tipo, entradas, escolhido)
 	draw_set_transform(Vector2.ZERO)
-	_texto_centralizado(cartao.get_center().x, cartao.end.y - 4, PortaLogica.nome(tipo), Paleta.LIGADO if escolhido else Paleta.TEXTO)
+	_texto_centralizado(cartao.get_center().x, cartao.end.y - 4, _nome(tipo), Paleta.LIGADO if escolhido else Paleta.TEXTO)
+
+
+## A tabela-verdade: as entradas de cada linha, a saída certa (S) e se o
+## circuito acertou. A linha que está nas fontes agora fica destacada.
+func _desenhar_tabela() -> void:
+	var x := _area.end.x + 10.0
+	var topo := AREA_CIRCUITO.position.y + 8.0
+	var n := _nomes_fontes.size()
+	var passo := minf(10.0, (AREA_CIRCUITO.size.y - 12.0) / _casos.size())
+	var x_saida := x + 9.0 * n + 4.0
+	var x_certo := x_saida + 14.0
+	for k in n:
+		_texto(Vector2(x + 9.0 * k, topo), _nomes_fontes[k], Paleta.TEXTO)
+	_texto(Vector2(x_saida, topo), "S", Paleta.TEXTO)
+	for i in _casos.size():
+		var y := topo + 10.0 + passo * (i + 1) - 2.0
+		var atual := i == _caso
+		if atual:
+			draw_rect(Rect2(x - 3, y - 7, x_certo + 10 - x, passo), Paleta.DESTAQUE)
+		var caso: Array[bool] = _casos[i]
+		for k in n:
+			_texto(Vector2(x + 9.0 * k, y), "1" if caso[k] else "0", Paleta.TEXTO_FORTE if atual else Paleta.TEXTO)
+		_texto(Vector2(x_saida, y), "1" if _esperado[i] else "0", Paleta.LIGADO if _esperado[i] else Paleta.TEXTO)
+		var v := calcular(caso, _encaixes, _saida)
+		var marca := Rect2(x_certo, y - 5, 5, 5)
+		if v < 0:
+			_texto(Vector2(x_certo, y), "?", Paleta.TEXTO)
+		elif (v == 1) == _esperado[i]:
+			draw_rect(marca, Paleta.LIGADO)
+		else:
+			draw_line(marca.position, marca.end, COR_ERRO, 1.0)
+			draw_line(Vector2(marca.position.x, marca.end.y), Vector2(marca.end.x, marca.position.y), COR_ERRO, 1.0)
 
 
 func _tracejado(retangulo: Rect2, cor: Color) -> void:

@@ -154,10 +154,10 @@ script = ExtResource("5_botao")
 [node name="Fases" type="VBoxContainer" parent="."]
 visible = false
 offset_left = 108.0
-offset_top = 90.0
+offset_top = 86.0
 offset_right = 372.0
-offset_bottom = 218.0
-theme_override_constants/separation = 4
+offset_bottom = 253.0
+theme_override_constants/separation = 3
 
 [node name="Acoes" type="HBoxContainer" parent="Fases"]
 layout_mode = 2
@@ -166,23 +166,23 @@ theme_override_constants/separation = 4
 [node name="Continuar" type="Button" parent="Fases/Acoes"]
 layout_mode = 2
 size_flags_horizontal = 3
-custom_minimum_size = Vector2(0, 20)
+custom_minimum_size = Vector2(0, 14)
 text = "Continuar"
 script = ExtResource("5_botao")
 
 [node name="Reiniciar" type="Button" parent="Fases/Acoes"]
 layout_mode = 2
 size_flags_horizontal = 3
-custom_minimum_size = Vector2(0, 20)
+custom_minimum_size = Vector2(0, 14)
 text = "Reiniciar"
 script = ExtResource("5_botao")
 
 [node name="Lista" type="VBoxContainer" parent="Fases"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 2
 
 [node name="Voltar" type="Button" parent="Fases"]
-custom_minimum_size = Vector2(0, 20)
+custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
 text = "Voltar"
 script = ExtResource("5_botao")

@@ -7,6 +7,8 @@ var titulo := ""
 var objetivo := ""
 ## As portas lógicas que o BIT já aprendeu.
 var portas: Array[PortaLogica.Tipo] = []
+## Nomes trocados que a M.I.L.E.N.E pôs nas portas: tipo -> nome falso.
+var nomes_falsos: Dictionary = {}
 ## O aviso embaixo, como "[E] Painel da porta". Vazio esconde o aviso.
 var aviso := ""
 ## As linhas da tela de sala concluída. Vazio esconde a tela.
@@ -29,7 +31,7 @@ func _draw() -> void:
 		_texto(Vector2(16, 46), "Portas:", Paleta.TEXTO)
 		var x := 18 + _largura("Portas:")
 		for tipo in portas:
-			var nome := PortaLogica.nome(tipo)
+			var nome := _nome(tipo)
 			draw_rect(Rect2(x, 38, _largura(nome) + 6, 10), Paleta.AMARELO)
 			_texto(Vector2(x + 3, 46), nome, Paleta.CORPO_PORTA)
 			x += _largura(nome) + 9
@@ -67,8 +69,12 @@ func _largura_portas() -> float:
 		return 0.0
 	var total := 2 + _largura("Portas:")
 	for tipo in portas:
-		total += _largura(PortaLogica.nome(tipo)) + 9
+		total += _largura(_nome(tipo)) + 9
 	return total - 3
+
+
+func _nome(tipo: PortaLogica.Tipo) -> String:
+	return nomes_falsos.get(tipo, PortaLogica.nome(tipo))
 
 
 func _largura(texto: String) -> float:

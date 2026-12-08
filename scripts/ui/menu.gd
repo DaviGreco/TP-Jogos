@@ -91,11 +91,22 @@ func _montar_lista_fases() -> void:
 			botao.disabled = true
 			botao.focus_mode = Control.FOCUS_NONE
 		botao.text = "%02d · %s · %s · %s" % [numero, ficha["nome_sala"], ficha["nome"], estado]
-		botao.custom_minimum_size.y = 20
-		botao.add_theme_font_override("font", Paleta.FONTE)
-		botao.add_theme_font_size_override("font_size", Paleta.TAMANHO_FONTE)
+		_compactar(botao, 13.0)
 		$Fases/Lista.add_child(botao)
 		botao.pressed.connect(_jogar_fase.bind(numero), CONNECT_DEFERRED)
+	for botao: BotaoMenu in [$Fases/Acoes/Continuar, $Fases/Acoes/Reiniciar, $Fases/Voltar]:
+		_compactar(botao, 14.0)
+
+
+## Deixa o botão baixo, para a lista das nove salas caber na tela. A altura
+## mínima do botão vem da fonte e das margens do tema, então troca as duas
+## pelas que o BotaoMenu já desenha.
+func _compactar(botao: BotaoMenu, altura: float) -> void:
+	for estilo in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
+		botao.add_theme_stylebox_override(estilo, StyleBoxEmpty.new())
+	botao.add_theme_font_override("font", Paleta.FONTE)
+	botao.add_theme_font_size_override("font_size", Paleta.TAMANHO_FONTE)
+	botao.custom_minimum_size.y = altura
 
 
 func _alternar_tela_cheia() -> void:

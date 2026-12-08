@@ -1,0 +1,66 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/fases/fase_06.gd" id="1_fase"]
+[ext_resource type="Script" path="res://scripts/cenario/sala_iso.gd" id="2_sala"]
+[ext_resource type="PackedScene" path="res://cenas/bit.tscn" id="3_bit"]
+[ext_resource type="Script" path="res://scripts/ui/interface_fase.gd" id="4_interface"]
+[ext_resource type="Script" path="res://scripts/ui/dialogo.gd" id="5_dialogo"]
+[ext_resource type="Script" path="res://scripts/ui/painel_circuito.gd" id="6_painel"]
+
+[node name="Fase06" type="Node2D"]
+script = ExtResource("1_fase")
+
+[node name="Sala" type="Node2D" parent="."]
+script = ExtResource("2_sala")
+tamanho = Vector2(320, 352)
+
+[node name="Piso" type="Node2D" parent="."]
+
+[node name="Fios" type="Node2D" parent="."]
+
+[node name="Objetos" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Bit" parent="Objetos" instance=ExtResource("3_bit")]
+
+[node name="Colisoes" type="Node2D" parent="."]
+
+[node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="Hud" type="Control" parent="Interface"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4_interface")
+
+[node name="Dialogo" type="Control" parent="Interface"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_dialogo")
+
+[node name="Painel" type="Control" parent="Interface"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6_painel")
+
+[node name="Leitura" type="Control" parent="Interface"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6_painel")

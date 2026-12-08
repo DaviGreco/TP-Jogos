@@ -55,6 +55,11 @@ func esta_liberada(tipo: PortaLogica.Tipo) -> bool:
 	return tipo in _liberadas
 
 
+## Esquece uma porta. A Sala 09 usa isto para a NAND sempre reaparecer.
+func esquecer(tipo: PortaLogica.Tipo) -> void:
+	_liberadas.erase(tipo)
+
+
 func liberadas() -> Array[PortaLogica.Tipo]:
 	return _liberadas.duplicate()
 
