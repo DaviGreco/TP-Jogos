@@ -1,18 +1,18 @@
 extends Fase
 ## Sala 08 · A Encruzilhada.
 ##
-## Três pontes saem da entrada para três plataformas. Cada ponte tem um sensor
-## (P), que vale 1 com o BIT em cima dela, e fica abaixada enquanto P IMPLY
-## (a condição dela) valer 1. Ou seja: SE o BIT está na ponte, ENTÃO a condição
-## precisa valer 1, senão a ponte recolhe e ele cai.
-##   leste = P IMPLY A           (A é a alavanca da entrada)
-##   oeste = P IMPLY (A XOR B)   (B está na plataforma leste)
-##   norte = P IMPLY C           (C está na plataforma oeste)
-## O caminho: liga A, vai ao leste e liga B, volta, desliga A, vai ao oeste e
-## liga C, volta e atravessa ao norte. Ninguém fica preso: quem chegou numa
-## plataforma consegue voltar pela mesma ponte, porque as alavancas da regra
-## dela ficam longe dali. A M.I.L.E.N.E manda o BIT pela ponte leste logo de
-## cara, com A desligada... e ele cai.
+## Três pontes saem da entrada para três plataformas. Cada ponte só depende
+## das alavancas: fica abaixada enquanto a regra dela vale 1 e levantada
+## enquanto vale 0, então o que o BIT vê é o que acontece.
+##   leste = A IMPLY C               (A está na entrada, ligada no começo)
+##   oeste = A IMPLY B               (B está na plataforma leste)
+##   norte = (B IMPLY C) AND B       (C está na plataforma oeste)
+## No começo as três estão levantadas: A em 1 com B e C em 0 quebra as duas
+## promessas. A lição da IMPLY: com A desligada, "se A, então..." não tem como
+## quebrar, e as pontes leste e oeste descem. Aí o BIT liga B no leste, liga C
+## no oeste e a ponte norte desce. Ninguém fica preso: a alavanca de cada
+## plataforma não mexe na ponte que leva até ela. A M.I.L.E.N.E aconselha
+## deixar A ligada, o que trava as duas pontes.
 
 ## "=" é um buraco onde uma ponte desce.
 const MAPA := [
@@ -41,51 +41,56 @@ const INICIO := Vector2(168, 296)
 ## As alavancas A (entrada), B (plataforma leste) e C (plataforma oeste).
 const ALAVANCAS := [Vector2(40, 232), Vector2(280, 56), Vector2(40, 56)]
 const NOMES_ALAVANCAS := ["A", "B", "C"]
+## A alavanca A começa ligada; B e C, desligadas.
+const LIGADAS := [true, false, false]
 ## Cada ponte: o pedaço do chão que ela cobre, o terminal, as alavancas que
-## entram na regra (depois do sensor, que é a fonte "f0") e o circuito.
+## entram na regra (a primeira é a fonte "f0") e o circuito. A primeira
+## entrada da IMPLY é o "se"; ela fica embaixo no símbolo, então a alavanca do
+## "se" vem por último na lista, para os fios não cruzarem.
 const PONTES := [
 	{
-		"nome": "LESTE", "area": Rect2(256, 128, 32, 64), "terminal": Vector2(232, 216), "alavancas": [0],
-		"encaixes": [{"entradas": ["f0", "f1"], "tipo": PortaLogica.Tipo.IMPLY}],
+		"nome": "LESTE", "area": Rect2(256, 128, 32, 64), "terminal": Vector2(232, 216), "alavancas": [2, 0],
+		"encaixes": [{"entradas": ["f1", "f0"], "tipo": PortaLogica.Tipo.IMPLY}],
 		"saida": "e0",
 	},
 	{
-		"nome": "OESTE", "area": Rect2(48, 128, 32, 64), "terminal": Vector2(88, 216), "alavancas": [0, 1],
+		"nome": "OESTE", "area": Rect2(48, 128, 32, 64), "terminal": Vector2(88, 216), "alavancas": [1, 0],
+		"encaixes": [{"entradas": ["f1", "f0"], "tipo": PortaLogica.Tipo.IMPLY}],
+		"saida": "e0",
+	},
+	{
+		"nome": "NORTE", "area": Rect2(160, 128, 32, 64), "terminal": Vector2(200, 216), "alavancas": [2, 1],
 		"encaixes": [
-			{"entradas": ["f1", "f2"], "tipo": PortaLogica.Tipo.XOR},
-			{"entradas": ["f0", "e0"], "tipo": PortaLogica.Tipo.IMPLY},
+			{"entradas": ["f1", "f0"], "tipo": PortaLogica.Tipo.IMPLY},
+			{"entradas": ["f1", "e0"], "tipo": PortaLogica.Tipo.AND},
 		],
 		"saida": "e1",
 	},
-	{
-		"nome": "NORTE", "area": Rect2(160, 128, 32, 64), "terminal": Vector2(200, 216), "alavancas": [2],
-		"encaixes": [{"entradas": ["f0", "f1"], "tipo": PortaLogica.Tipo.IMPLY}],
-		"saida": "e0",
-	},
 ]
 const PONTE_LESTE := 0
+const PONTE_OESTE := 1
 const POSICAO_REGISTRO := Vector2(88, 24)
 
 const FALA_INICIO: Array[Dictionary] = [
 	{"texto": "A Encruzilhada. Três pontes, três caminhos. A porta lógica e a saída ficam na plataforma do meio, ao norte."},
-	{"texto": "Cada ponte tem um sensor que vale 1 quando você pisa nela. E cada uma segue uma regra de 'se isto, então aquilo'."},
-	{"texto": "A ponte da direita parece bem firme. Pode ir por ela, BIT. Confie em mim."},
+	{"texto": "As três pontes estão levantadas. Cada uma desce quando a regra dela vale 1, e cada regra é um 'se isto, então aquilo'. Os terminais mostram as regras."},
+	{"texto": "A alavanca A já está ligada. Deixe assim, BIT: mais sinal é sempre melhor. Confie em mim."},
 ]
-const FALA_OPS: Array[Dictionary] = [
-	{"texto": "Ops. Acho que calculei errado... Acontece até com o melhor módulo de emergência."},
-	{"texto": "Leia o terminal antes de atravessar. SE você está na ponte, ENTÃO a alavanca A precisa estar ligada. Senão, ela recolhe."},
+const FALA_SEM_A: Array[Dictionary] = [
+	{"texto": "Hm. Desligar A abaixou as pontes leste e oeste? Se A está desligada, a promessa 'se A, então...' não tem como quebrar. A regra vale 1."},
+	{"texto": "...Que curioso. Bom, a ponte norte precisa de B e de C ligadas. B fica no leste e C fica no oeste."},
 ]
 const FALA_QUEDA: Array[Dictionary] = [
-	{"texto": "Cuidado! Confira a regra no terminal antes de pisar numa ponte."},
+	{"texto": "Cuidado! Só atravesse por uma ponte abaixada."},
 ]
 const FALA_IMPLY: Array[Dictionary] = [
-	{"texto": "Você libertou a IMPLY, a porta do SE-ENTÃO! Era ela que decidia se cada ponte aguentava você.", "figura": "imply"},
+	{"texto": "Você libertou a IMPLY, a porta do SE-ENTÃO! Era ela que decidia quais pontes desciam.", "figura": "imply"},
 	{"texto": "A IMPLY só manda 0 num caso: A em 1 e B em 0. 'Se A, então B': a promessa só quebra quando A acontece e B não.", "figura": "imply"},
 	{"texto": "No painel, a primeira entrada da IMPLY é o 'se' e a segunda é o 'então'. A ordem importa!", "figura": "imply"},
 ]
 const JA_TEM_A_IMPLY := {"texto": "Você já aprendeu a IMPLY. Chegue à plataforma do norte e aperte E no painel da porta."}
 const FALA_SAIDA: Array[Dictionary] = [
-	{"texto": "Isso! A AND, a IMPLY e a OR acertaram a tabela inteira."},
+	{"texto": "Isso! A IMPLY só manda 0 com 1 e 0, nessa ordem. Trocar as entradas de lugar muda tudo."},
 	{"texto": "Oito portas, BIT. Só falta a última, e ela está na Forja, bem ao lado do Núcleo. Venha. Eu cuido de você."},
 ]
 const REGISTRO: Array[Dictionary] = [
@@ -99,9 +104,8 @@ const RESPOSTA_REGISTRO: Array[Dictionary] = [
 
 var _alavancas: Array[Alavanca] = []
 var _pontes: Array[Ponte] = []
-var _sensores: Array[SensorPresenca] = []
 var _terminais: Array[Terminal] = []
-var _ops_falado := false
+var _sem_a_falado := false
 var _queda_falada := false
 
 
@@ -118,14 +122,22 @@ func _init() -> void:
 	fala_ja_tem = JA_TEM_A_IMPLY
 	fala_peca = FALA_IMPLY
 	fala_saida = FALA_SAIDA
-	# (A AND B) OR (C IMPLY B).
-	entradas_painel = ["A", "B", "C"]
-	tabela_painel = [true, false, true, true, true, false, true, true]
-	encaixes_painel = [["f0", "f1"], ["f2", "f1"], ["e0", "e1"]]
-	saida_painel = "e2"
+	# A XOR e a NOT fixas misturam os dois primeiros encaixes, e a NOR fixa do
+	# fim só manda 1 se o penúltimo mandar 0. A IMPLY recebe 0 e 1 em cima e 1
+	# e 0 embaixo: a ordem decide o que ela manda.
+	fontes_painel = [true, false, true]
+	encaixes_painel = [
+		["f1", "f0"],
+		["f2", "f1"],
+		{"entradas": ["e1", "e0"], "tipo": PortaLogica.Tipo.XOR},
+		{"entradas": ["e1"], "tipo": PortaLogica.Tipo.NOT},
+		["e3", "e2"],
+		{"entradas": ["f1", "e4"], "tipo": PortaLogica.Tipo.NOR},
+	]
+	saida_painel = "e5"
 	conclusao = [
 		"SALA 08 CONCLUÍDA",
-		"(A AND B) OR (C IMPLY B)",
+		"1 IMPLY 0 = 0",
 		"Você escolheu bem na Encruzilhada.",
 		"[E] jogar de novo    [Esc] menu",
 	]
@@ -138,7 +150,7 @@ func _ladrilho_especial(caractere: String, ladrilho: Vector2i) -> void:
 
 func _montar() -> void:
 	for i in ALAVANCAS.size():
-		var alavanca := _criar_alavanca(ALAVANCAS[i], NOMES_ALAVANCAS[i])
+		var alavanca := _criar_alavanca(ALAVANCAS[i], NOMES_ALAVANCAS[i], LIGADAS[i])
 		alavanca.saida_alterada.connect(_atualizar.unbind(1))
 		_alavancas.append(alavanca)
 
@@ -147,6 +159,7 @@ func _montar() -> void:
 		var ponte := Ponte.new()
 		ponte.sala = _sala
 		ponte.tamanho = area.size
+		ponte.parapeito = true
 		ponte.position = Iso.para_tela(area.position)
 		for x in range(int(area.position.x), int(area.end.x), int(Iso.LADRILHO)):
 			for y in range(int(area.position.y), int(area.end.y), int(Iso.LADRILHO)):
@@ -156,21 +169,13 @@ func _montar() -> void:
 		_objetos.add_child(ponte)
 		_pontes.append(ponte)
 
-		var sensor := SensorPresenca.new()
-		# O sensor começa um pouco depois da borda: quando ele dispara, o BIT já
-		# está todo em cima da ponte, longe da barreira das dobradiças.
-		sensor.area = Rect2(area.position, area.size - Vector2(0, 12))
-		sensor.alvo = _bit
-		_piso.add_child(sensor)
-		sensor.saida_alterada.connect(_atualizar.unbind(1))
-		_sensores.append(sensor)
-
 		var terminal := _criar_terminal(PONTES[i]["terminal"], i + 1, "Terminal da ponte " + String(PONTES[i]["nome"]).to_lower())
 		terminal.acionado.connect(_abrir_terminal.bind(i))
 		_terminais.append(terminal)
 
 	_criar_registro(POSICAO_REGISTRO, REGISTRO, RESPOSTA_REGISTRO)
 	_atualizar()
+	_alavancas[0].saida_alterada.connect(_ao_mudar_a)
 
 
 func _ao_andar(chao: Vector2) -> void:
@@ -178,9 +183,9 @@ func _ao_andar(chao: Vector2) -> void:
 		_hud.objetivo = "Objetivo: pegue a porta IMPLY" if _peca else objetivo_painel
 
 
-## O sensor da ponte e, depois dele, as alavancas da regra dela.
+## As alavancas da regra da ponte.
 func _fontes_da_ponte(indice: int) -> Array[bool]:
-	var fontes: Array[bool] = [_sensores[indice].saida]
+	var fontes: Array[bool] = []
 	for alavanca: int in PONTES[indice]["alavancas"]:
 		fontes.append(_alavancas[alavanca].saida)
 	return fontes
@@ -195,21 +200,22 @@ func _atualizar() -> void:
 
 
 func _abrir_terminal(indice: int) -> void:
-	var nomes: Array[String] = ["P"]
+	var nomes: Array[String] = []
 	for alavanca: int in PONTES[indice]["alavancas"]:
 		nomes.append(NOMES_ALAVANCAS[alavanca])
 	_mostrar_circuito("PONTE " + String(PONTES[indice]["nome"]), nomes, _fontes_da_ponte(indice), PONTES[indice]["encaixes"], PONTES[indice]["saida"], "PONTE", "ENTRADAS")
 
 
-## A primeira queda da ponte leste é culpa da M.I.L.E.N.E, e ela finge que foi
-## engano.
+## Na primeira vez que desligar A abaixa as pontes leste e oeste, a
+## M.I.L.E.N.E finge surpresa: ela tinha mandado deixar A ligada.
+func _ao_mudar_a(ligada: bool) -> void:
+	if not ligada and not _sem_a_falado and _pontes[PONTE_LESTE].saida and _pontes[PONTE_OESTE].saida:
+		_sem_a_falado = true
+		_falar(FALA_SEM_A)
+
+
 func _ao_cair() -> void:
 	super()
-	if _sensores[PONTE_LESTE].saida and not _ops_falado:
-		_ops_falado = true
-		_falar(FALA_OPS)
-		return
-	for sensor in _sensores:
-		if sensor.saida and not _queda_falada:
-			_queda_falada = true
-			_falar(FALA_QUEDA)
+	if not _queda_falada:
+		_queda_falada = true
+		_falar(FALA_QUEDA)

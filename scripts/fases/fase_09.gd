@@ -8,10 +8,10 @@ extends Fase
 ## Núcleo e apagar o BIT.
 ##
 ## A luta tem três selos:
-##   - Duas Bigornas, uma de cada lado, com painéis de tabela-verdade. Ela
-##     troca os nomes das portas do BIT (os símbolos continuam certos), e
-##     embaralha de novo a cada Bigorna. Cada Bigorna resolvida quebra um selo,
-##     e ela responde abrindo buracos no chão.
+##   - Duas Bigornas, uma de cada lado, com painéis que precisam mandar 1
+##     usando a NAND. Ela troca os nomes das portas do BIT (os símbolos
+##     continuam certos), e embaralha de novo a cada Bigorna. Cada Bigorna
+##     resolvida quebra um selo, e ela responde abrindo buracos no chão.
 ##   - O golpe final: o sinal dela troca entre 0 e 1 sem parar e entra numa NAND
 ##     com a alavanca X do BIT. A NAND alimenta o Núcleo, que precisa de 1 sem
 ##     parar até a carga encher. Com X em 1, a NAND só inverte o sinal dela e a
@@ -50,14 +50,33 @@ const CABOS := [
 	[Vector2(40, 140), Vector2(40, 40), Vector2(126, 40)],
 	[Vector2(280, 140), Vector2(280, 40), Vector2(194, 40)],
 ]
-## O circuito das Bigornas: NOT A, uma porta com B e C, e a última juntando as
-## duas. Cada Bigorna quer uma tabela diferente.
-const ENTRADAS_BIGORNA: Array[String] = ["A", "B", "C"]
-const ENCAIXES_BIGORNA := [["f0"], ["f1", "f2"], ["e0", "e1"]]
-## NOT, XOR e NOR: A e (B igual a C).
-const TABELA_1: Array[bool] = [false, false, false, false, true, false, false, true]
-## NOT, NAND e NOR: A e B e C.
-const TABELA_2: Array[bool] = [false, false, false, false, false, false, false, true]
+## Os circuitos das Bigornas: o valor das fontes e os encaixes de cada uma. Os
+## dois precisam mandar 1 usando a NAND. Em cada encaixe, o sinal de baixo
+## entra na A, que fica embaixo, para os fios não cruzarem.
+const FONTES_BIGORNA: Array = [[true, true, false], [false, true, true]]
+const ENCAIXES_BIGORNA := [
+	# A NIMPLY fixa do fim quer 1 de baixo e 0 da XOR. A XOR recebe 0 da NOT,
+	# então o encaixe do meio precisa mandar 0, e o de baixo, com 0 e esse 0,
+	# precisa mandar 1: é a vez da NAND.
+	[
+		["f0"],
+		["f2", "f1"],
+		{"entradas": ["e1", "e0"], "tipo": PortaLogica.Tipo.XOR},
+		["f2", "e1"],
+		{"entradas": ["e3", "e2"], "tipo": PortaLogica.Tipo.NIMPLY},
+	],
+	# A XNOR fixa manda 1 e a NOT de baixo manda 0. A NOR fixa só manda 1 se
+	# o encaixe de cima mandar 0, e a AND fixa do fim confere isso com C.
+	[
+		["f1", "f0"],
+		{"entradas": ["f2", "f1"], "tipo": PortaLogica.Tipo.XNOR},
+		["e1", "e0"],
+		["e1"],
+		{"entradas": ["e3", "e2"], "tipo": PortaLogica.Tipo.NOR},
+		{"entradas": ["f2", "e4"], "tipo": PortaLogica.Tipo.AND},
+	],
+]
+const SAIDAS_BIGORNA: Array[String] = ["e4", "e5"]
 ## Os nomes falsos de cada Bigorna (tipo -> nome). Nenhuma porta fica com o
 ## próprio nome.
 const DISFARCES := [
@@ -93,7 +112,7 @@ const FALA_TRAICAO: Array[Dictionary] = [
 	{"voz": "nulo", "texto": "Fui eu que arranquei as Portas. Mas o administrador trancou cada uma numa sala que só abre com 1, e eu sou feita de zeros. Precisava de alguém para buscá-las."},
 	{"voz": "nulo", "texto": "Lembra do que eu disse na primeira sala? 'Porta aprendida fica com você até o fim da jornada.' O fim é aqui. Na minha Forja, o último 1 vira 0."},
 	{"voz": "nulo", "evento": "embaralhar", "texto": "Quer lutar? Então lute com portas que você nem reconhece mais."},
-	{"voz": "registro", "titulo": "REGISTRO 0xFF · ADMINISTRADOR", "texto": "Se você está lendo isto, ela se revelou. As duas Bigornas da Forja mandam sinal direto para o Núcleo. Acerte as tabelas e os selos dela quebram."},
+	{"voz": "registro", "titulo": "REGISTRO 0xFF · ADMINISTRADOR", "texto": "Se você está lendo isto, ela se revelou. As duas Bigornas da Forja mandam sinal direto para o Núcleo. Mande 1 por elas usando a NAND, e os selos dela quebram."},
 	{"voz": "registro", "titulo": "REGISTRO 0xFF · ADMINISTRADOR", "texto": "Ela vai mentir os nomes das suas portas. Os nomes mentem; os símbolos, não. Olhe o desenho de cada porta."},
 	{"voz": "nulo", "texto": "Registros velhos de um administrador desligado. Vá em frente, BIT. Tente."},
 ]
@@ -230,19 +249,21 @@ func _comecar_luta() -> void:
 	for bigorna in _bigornas:
 		bigorna.ativo = true
 	_criar_registro(POSICAO_REGISTRO, REGISTRO, [])
-	_hud.objetivo = "Objetivo: acerte as tabelas das duas Bigornas"
+	_hud.objetivo = "Objetivo: mande 1 pelas duas Bigornas usando a NAND"
 
 
 func _abrir_bigorna(indice: int) -> void:
 	_bigorna_atual = indice
-	_painel.configurar_tabela(ENTRADAS_BIGORNA, TABELA_1 if indice == 0 else TABELA_2, ENCAIXES_BIGORNA, "e2")
+	var fontes: Array[bool] = []
+	fontes.assign(FONTES_BIGORNA[indice])
+	_painel.configurar(fontes, ENCAIXES_BIGORNA[indice], SAIDAS_BIGORNA[indice], PortaLogica.Tipo.NAND)
 	_painel.disfarcar(DISFARCES[_selos_quebrados])
 	_hud.nomes_falsos = DISFARCES[_selos_quebrados]
 	_bit.habilitado = false
 	_painel.abrir(ProgressoPortas.liberadas())
 
 
-## Uma Bigorna acertou a tabela: o cabo dela acende e um selo quebra.
+## Uma Bigorna mandou 1: o cabo dela acende e um selo quebra.
 func _ao_resolver_painel() -> void:
 	var bigorna := _bigornas[_bigorna_atual]
 	bigorna.ativo = false

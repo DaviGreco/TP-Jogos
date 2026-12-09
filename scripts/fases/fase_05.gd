@@ -5,8 +5,8 @@ extends Fase
 ## dispara o alarme e volta para a entrada. A grade do fundo é uma NOR das
 ## alavancas dos holofotes: só abre com tudo desligado. Cada alavanca fica
 ## dentro da luz do seu holofote, então o BIT espera o feixe passar e corre.
-## Do outro lado, ele liberta a NOR e monta no painel a tabela 0111 com uma
-## NOR e uma NOT: o primeiro painel que testa a tabela-verdade inteira.
+## Do outro lado, ele liberta a NOR. No painel, a NOT fixa e as fontes 0 e 0
+## pedem a NOR: só ela tira 1 de dois zeros.
 
 const MAPA := [
 	"#..................#",
@@ -59,11 +59,11 @@ const FALA_SILENCIO: Array[Dictionary] = [
 const FALA_NOR: Array[Dictionary] = [
 	{"texto": "Você libertou a NOR, a porta do NÃO-OU! É uma OR com uma NOT grudada na saída.", "figura": "nor"},
 	{"texto": "A NOR só manda 1 quando todas as entradas valem 0. Basta um 1 para ela mandar 0.", "figura": "nor"},
-	{"texto": "Daqui em diante, os painéis testam todas as combinações de entrada. O circuito precisa acertar a tabela inteira, linha por linha.", "figura": "nor"},
+	{"texto": "Daqui em diante, o painel da porta exige a porta nova: o circuito só vale se usar a NOR. E algumas portas já vêm fixas, com parafusos nos cantos.", "figura": "nor"},
 ]
 const JA_TEM_A_NOR := {"texto": "Você já aprendeu a NOR. Desligue os holofotes, passe pela grade e aperte E no painel da porta."}
 const FALA_SAIDA: Array[Dictionary] = [
-	{"texto": "Isso! A NOR seguida de uma NOT virou uma OR: 0, 1, 1, 1. A tabela inteira bateu."},
+	{"texto": "Isso! Com dois zeros chegando, só a NOR manda 1. Ela transforma 'nada ligado' em sinal."},
 	{"texto": "Cinco portas. Vamos, BIT, a próxima sala espera."},
 ]
 const REGISTRO: Array[Dictionary] = [
@@ -94,14 +94,19 @@ func _init() -> void:
 	fala_ja_tem = JA_TEM_A_NOR
 	fala_peca = FALA_NOR
 	fala_saida = FALA_SAIDA
-	# NOR e depois NOT: o contrário do contrário de uma OR.
-	entradas_painel = ["A", "B"]
-	tabela_painel = [false, true, true, true]
-	encaixes_painel = [["f0", "f1"], ["e0"]]
-	saida_painel = "e1"
+	# A NOT fixa apaga o 1 de cima. Um dos dois encaixes recebe 0 e 0, e só a
+	# NOR tira 1 disso: NOR em baixo e OR no fim, ou outra porta em baixo e a
+	# NOR no fim.
+	fontes_painel = [true, false, false]
+	encaixes_painel = [
+		{"entradas": ["f0"], "tipo": PortaLogica.Tipo.NOT},
+		["f2", "f1"],
+		["e1", "e0"],
+	]
+	saida_painel = "e2"
 	conclusao = [
 		"SALA 05 CONCLUÍDA",
-		"NOR > NOT = 0 1 1 1",
+		"0 NOR 0 = 1",
 		"Você calou Os Alarmes.",
 		"[E] jogar de novo    [Esc] menu",
 	]

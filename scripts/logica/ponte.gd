@@ -28,6 +28,9 @@ var sala: SalaIso
 var tamanho := Vector2.ZERO
 ## Os ladrilhos (coluna, linha) embaixo da ponte.
 var ladrilhos: Array[Vector2i] = []
+## Com parapeito, as laterais da ponte seguram o BIT: andando torto na
+## isometria, ele escorrega pela borda em vez de cair no buraco do lado.
+var parapeito := false
 
 ## 0 é deitada sobre os buracos e DE_PE é em pé.
 var _angulo := DE_PE
@@ -45,6 +48,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	_barreira = Iso.criar_colisao(self, Rect2(0, tamanho.y - 4, tamanho.x, 4)).get_child(0)
+	if parapeito:
+		Iso.criar_colisao(self, Rect2(-2, 0, 2, tamanho.y))
+		Iso.criar_colisao(self, Rect2(tamanho.x, 0, 2, tamanho.y))
 	super()
 
 

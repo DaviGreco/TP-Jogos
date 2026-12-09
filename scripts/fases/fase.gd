@@ -35,10 +35,10 @@ var fala_inicio: Array[Dictionary] = []
 var fala_ja_tem: Dictionary = {}
 var fala_peca: Array[Dictionary] = []
 var fala_saida: Array[Dictionary] = []
-## O circuito do painel da saída: os nomes das entradas, a saída certa de cada
-## linha da tabela-verdade, os encaixes e o que chega na porta.
-var entradas_painel: Array[String] = []
-var tabela_painel: Array[bool] = []
+## O circuito do painel da saída: o valor de cada fonte, os encaixes (os com
+## porta fixa vêm como {"entradas", "tipo"}) e o que chega na porta. A porta
+## abre com 1, e o circuito precisa usar a porta desta sala.
+var fontes_painel: Array[bool] = []
 var encaixes_painel: Array = []
 var saida_painel := ""
 var conclusao: Array[String] = []
@@ -218,7 +218,7 @@ func _montar_porta() -> void:
 	_painel_da_porta.position = Iso.para_tela(posicao_saida + Vector2(0, 14))
 	_objetos.add_child(_painel_da_porta)
 	_painel_da_porta.acionado.connect(_abrir_painel)
-	_painel.configurar_tabela(entradas_painel, tabela_painel, encaixes_painel, saida_painel)
+	_painel.configurar(fontes_painel, encaixes_painel, saida_painel, tipo_porta)
 
 
 func _criar_alavanca(posicao: Vector2, rotulo: String, ligada := false) -> Alavanca:

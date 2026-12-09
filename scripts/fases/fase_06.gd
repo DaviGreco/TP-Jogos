@@ -7,7 +7,7 @@ extends Fase
 ## placa na ilha do meio. Com A ligada, o laranja aparece e o BIT chega na
 ## ilha; pisar em B troca o sinal e acende o azul, mas sair de B troca de novo.
 ## Por isso o BIT traz a caixa e deixa em B. Do outro lado, ele liberta a XOR
-## e monta uma AND usando NOT, XOR e NOR.
+## e usa ela num circuito com uma AND fixa no meio.
 
 ## "L" é um ladrilho laranja e "Z" um azul, os dois sobre o fosso.
 const MAPA := [
@@ -56,11 +56,11 @@ const FALA_ILHA: Array[Dictionary] = [
 const FALA_XOR: Array[Dictionary] = [
 	{"texto": "Você libertou a XOR, a porta do OU EXCLUSIVO! Era ela que trocava os ladrilhos.", "figura": "xor"},
 	{"texto": "A XOR manda 1 quando as entradas são diferentes: uma em 1 e a outra em 0. Se forem iguais, manda 0.", "figura": "xor"},
-	{"texto": "O painel da saída quer 1 só na última linha da tabela, com A e B em 1. Mas não tem encaixe para uma AND direta. Pense diferente.", "figura": "xor"},
+	{"texto": "O painel da saída tem uma AND fixa no meio, e o circuito precisa usar a XOR. Veja o que chega em cada encaixe antes de escolher.", "figura": "xor"},
 ]
 const JA_TEM_A_XOR := {"texto": "Você já aprendeu a XOR. Atravesse o fosso e aperte E no painel da porta."}
 const FALA_SAIDA: Array[Dictionary] = [
-	{"texto": "Brilhante! A NOT, a XOR e a NOR juntas fizeram o papel de uma AND: 0, 0, 0, 1."},
+	{"texto": "Brilhante! A XOR só quer saber se as entradas são diferentes: 1 e 0 dão 1, 1 e 1 dão 0."},
 	{"texto": "Seis portas. Siga em frente, BIT."},
 ]
 const REGISTRO: Array[Dictionary] = [
@@ -91,14 +91,21 @@ func _init() -> void:
 	fala_ja_tem = JA_TEM_A_XOR
 	fala_peca = FALA_XOR
 	fala_saida = FALA_SAIDA
-	# NOT A, B XOR A e a NOR das duas: só dá 1 com A e B em 1.
-	entradas_painel = ["A", "B"]
-	tabela_painel = [false, false, false, true]
-	encaixes_painel = [["f0"], ["f1", "f0"], ["e0", "e1"]]
-	saida_painel = "e2"
+	# A AND fixa só manda 1 se os dois primeiros encaixes mandarem 1. Com a
+	# XOR em cima (1 e 1), ela manda 0, e aí o fim precisa de uma NOR; com a
+	# XOR embaixo (0 e 1) ou no fim, a AND pode mandar 1. Em cada encaixe, o
+	# sinal de baixo entra na A, que fica embaixo, para os fios não cruzarem.
+	fontes_painel = [true, true, false]
+	encaixes_painel = [
+		["f1", "f0"],
+		["f2", "f1"],
+		{"entradas": ["e1", "e0"], "tipo": PortaLogica.Tipo.AND},
+		["f2", "e2"],
+	]
+	saida_painel = "e3"
 	conclusao = [
 		"SALA 06 CONCLUÍDA",
-		"NOT + XOR + NOR = 0 0 0 1",
+		"1 XOR 0 = 1",
 		"Você uniu Os Opostos.",
 		"[E] jogar de novo    [Esc] menu",
 	]

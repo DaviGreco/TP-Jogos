@@ -8,9 +8,12 @@ extends Fase
 ##   grade 1 = A XNOR R1. R1 fica no espelho da passagem da grade 1, então o
 ##   reflexo pisa nela justo quando o BIT chega. Começa aberta (0 e 0) e fecha
 ##   na cara do BIT. A solução é a caixa em A: 1 e 1.
-##   grade 2 = B XNOR R2. O NULO deixou uma caixa em B, e R2 fica longe do
-##   espelho da passagem. A solução é tirar a caixa: 0 e 0.
-## Do outro lado, ele liberta a XNOR e monta a tabela com XNOR, AND e OR.
+##   grade 2 = B XNOR R2. R2 também fica no espelho da passagem, então a
+##   grade fecha de novo quando o BIT chega. A primeira caixa ficou presa em
+##   A, mas o NULO largou outra no meio da sala. A solução é levar essa caixa
+##   até B: o reflexo em R2 e a caixa em B dão 1 e 1.
+## Do outro lado, ele liberta a XNOR e usa ela num circuito com uma NOT e uma
+## AND fixas.
 
 ## A metade do BIT. A outra metade é o espelho desta.
 const METADE := [
@@ -39,13 +42,16 @@ const METADE := [
 const EIXO := 160.0
 const INICIO := Vector2(88, 296)
 const POSICAO_CAIXA := Vector2(24, 296)
-## As placas do BIT e as do reflexo. R1 é grande: cobre todo o espelho da
-## passagem da grade 1.
+## As placas do BIT e as do reflexo. R1 e R2 são grandes: cada uma cobre todo
+## o espelho da passagem da sua grade, então o reflexo pisa nela quando o BIT
+## chega na grade.
 const PLACA_A := Vector2(120, 248)
 const PLACA_R1 := Vector2(256, 184)
-const TAMANHO_R1 := Vector2(32, 48)
 const PLACA_B := Vector2(40, 136)
-const PLACA_R2 := Vector2(296, 104)
+const PLACA_R2 := Vector2(208, 72)
+const TAMANHO_R := Vector2(32, 48)
+## A caixa que o NULO largou no meio da sala.
+const POSICAO_CAIXA_NULO := Vector2(104, 136)
 const GRADES := [Vector2(48, 184), Vector2(96, 72)]
 const TERMINAIS := [Vector2(104, 216), Vector2(136, 88)]
 const POSICAO_REGISTRO := Vector2(136, 168)
@@ -62,17 +68,20 @@ const FALA_ESPELHO: Array[Dictionary] = [
 	{"texto": "Do lado de lá vai ter 1 quando você passar. Faça o seu lado valer 1 também."},
 ]
 const FALA_MEIO: Array[Dictionary] = [
-	{"texto": "Passou! Aqui o NULO deixou uma caixa na placa B. E a placa R2, do reflexo, fica longe da grade 2."},
-	{"texto": "Iguale os lados de novo. Às vezes igualar é tirar, não colocar."},
+	{"texto": "Passou! A grade 2 também compara você com o reflexo: a placa R2 fica no espelho da passagem, igual à R1."},
+	{"texto": "A sua caixa ficou lá em A. Mas o NULO largou outra aqui no meio. Acha que ela serve?"},
+]
+const FALA_ESPELHO_2: Array[Dictionary] = [
+	{"texto": "Fechou de novo: o reflexo pisou em R2. Do lado de lá tem 1; o seu lado, B, precisa valer 1 também."},
 ]
 const FALA_XNOR: Array[Dictionary] = [
 	{"texto": "Você libertou a XNOR, a porta da COINCIDÊNCIA! Ela compara: manda 1 quando as entradas são iguais.", "figura": "xnor"},
 	{"texto": "0 e 0 dá 1, 1 e 1 dá 1, e entradas diferentes dão 0. É o contrário da XOR.", "figura": "xnor"},
-	{"texto": "O painel da saída tem três entradas e oito linhas. Olhe primeiro as linhas onde só a A muda.", "figura": "xnor"},
+	{"texto": "No painel da saída, a AND fixa do fim precisa de 1 nos dois lados. Use a XNOR: ela manda 1 quando os dois sinais chegam iguais.", "figura": "xnor"},
 ]
 const JA_TEM_A_XNOR := {"texto": "Você já aprendeu a XNOR. Passe pelas grades e aperte E no painel da porta."}
 const FALA_SAIDA: Array[Dictionary] = [
-	{"texto": "Perfeito! A XNOR comparou A e B, a AND conferiu A e C, e a OR juntou as duas."},
+	{"texto": "Perfeito! A XNOR compara: sinais iguais dão 1, diferentes dão 0. E a AND recebeu 1 dos dois lados."},
 	{"texto": "Sete portas. Só faltam duas, BIT. Estamos quase no Núcleo."},
 ]
 const REGISTRO: Array[Dictionary] = [
@@ -88,6 +97,7 @@ var _placas: Array[PlacaPressao] = []
 var _grades: Array[Grade] = []
 var _terminais: Array[Terminal] = []
 var _espelho_explicado := false
+var _espelho_2_explicado := false
 var _passou_grade_1 := false
 
 
@@ -104,14 +114,21 @@ func _init() -> void:
 	fala_ja_tem = JA_TEM_A_XNOR
 	fala_peca = FALA_XNOR
 	fala_saida = FALA_SAIDA
-	# (A XNOR B) OR (A AND C).
-	entradas_painel = ["A", "B", "C"]
-	tabela_painel = [true, true, false, false, false, true, true, true]
-	encaixes_painel = [["f0", "f1"], ["f0", "f2"], ["e0", "e1"]]
-	saida_painel = "e2"
+	# A NOT fixa apaga o 1 de baixo e a AND fixa do fim precisa de 1 nos dois
+	# encaixes do meio. A XNOR resolve qualquer um deles quando os dois sinais
+	# chegam iguais.
+	fontes_painel = [false, true, true]
+	encaixes_painel = [
+		["f1", "f0"],
+		{"entradas": ["f2"], "tipo": PortaLogica.Tipo.NOT},
+		["e1", "e0"],
+		["f1", "e1"],
+		{"entradas": ["e3", "e2"], "tipo": PortaLogica.Tipo.AND},
+	]
+	saida_painel = "e4"
 	conclusao = [
 		"SALA 07 CONCLUÍDA",
-		"(A XNOR B) OR (A AND C)",
+		"0 XNOR 0 = 1",
 		"Você igualou Os Espelhos.",
 		"[E] jogar de novo    [Esc] menu",
 	]
@@ -134,14 +151,14 @@ func _montar() -> void:
 	_reflexo.eixo = EIXO
 	_objetos.add_child(_reflexo)
 
-	for dados in [[PLACA_A, "A", Vector2(16, 16)], [PLACA_R1, "R1", TAMANHO_R1], [PLACA_B, "B", Vector2(16, 16)], [PLACA_R2, "R2", Vector2(16, 16)]]:
+	for dados in [[PLACA_A, "A", Vector2(16, 16)], [PLACA_R1, "R1", TAMANHO_R], [PLACA_B, "B", Vector2(16, 16)], [PLACA_R2, "R2", TAMANHO_R]]:
 		var placa := _criar_placa(dados[0], dados[1], dados[2])
 		placa.saida_alterada.connect(_atualizar.unbind(1))
 		_placas.append(placa)
 	_placas[1].saida_alterada.connect(_ao_mudar_r1)
+	_placas[3].saida_alterada.connect(_ao_mudar_r2)
 	_criar_caixa(POSICAO_CAIXA)
-	# A caixa que o NULO deixou em cima de B.
-	_criar_caixa(PLACA_B)
+	_criar_caixa(POSICAO_CAIXA_NULO)
 
 	for i in GRADES.size():
 		_grades.append(_criar_grade(GRADES[i]))
@@ -197,6 +214,13 @@ func _ao_mudar_r1(apertada: bool) -> void:
 	if apertada and not _placas[0].saida and not _espelho_explicado and not _passou_grade_1:
 		_espelho_explicado = true
 		_falar(FALA_ESPELHO)
+
+
+## Na primeira vez que o reflexo fecha a grade 2 com B vazia, ela explica.
+func _ao_mudar_r2(apertada: bool) -> void:
+	if apertada and not _placas[2].saida and not _espelho_2_explicado:
+		_espelho_2_explicado = true
+		_falar(FALA_ESPELHO_2)
 
 
 func _abrir_terminal(indice: int) -> void:
