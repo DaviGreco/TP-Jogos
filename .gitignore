@@ -1,3 +1,6 @@
 # Pasta que o Godot cria sozinho.
 .godot/
 progresso.cfg
+
+# Executável exportado.
+build/
